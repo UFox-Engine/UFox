@@ -165,6 +165,8 @@ target_sources(UFOX_ENGINE_LIB
         src/ufox_nanoid.cppm
         src/ufox_gpu_lib.cppm
         src/ufox_windowing.cppm
+        src/ufox_runtime_lib.cppm
+        src/ufox_runtime_core.cppm
 )
 
 target_compile_features(UFOX_ENGINE_LIB PUBLIC cxx_std_23)

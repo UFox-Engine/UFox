@@ -742,8 +742,8 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 #endif
 
 
-  std::unique_ptr<UFoxWindow> CreateUFoxWindow(const std::string& title, const uint32_t& width, const uint32_t& height) {
-    auto window = std::make_unique<UFoxWindow>();
+  void CreateUFoxWindow(std::unique_ptr<UFoxWindow>& window, const std::string& title, const uint32_t& width, const uint32_t& height) {
+    window = std::make_unique<UFoxWindow>();
 
     window->gpuCreateInfo = gpu::CreateGraphicDeviceInfo();
     window->gpuResource.context.emplace();
@@ -767,8 +767,6 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
     glfwSetWindowUserPointer(window->windowResource->getHandle(), window.get());
     glfwSetFramebufferSizeCallback(window->windowResource->getHandle(), FramebufferResizeCallback);
 #endif
-
-    return window;
   }
 
   void GetFileWriteTime(const std::filesystem::path& path, std::string& outTime) {

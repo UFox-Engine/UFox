@@ -3,10 +3,11 @@
 //
 module;
 
+
 #include <glm/glm.hpp>
 #include <iostream>
 #include <memory>
-
+#include <vulkan/vulkan_raii.hpp>
 
 export module ufox_engine_app;
 
@@ -22,15 +23,23 @@ import ufox_font_lib;
 import ufox_font_core;
 import ufox_lib;
 import ufox_key;
+import ufox_runtime_lib;
+import ufox_runtime_core;
 
-using namespace ufox::engine;
+
 export namespace ufox {
+
+inline std::string ENGINE_VERSION = "0.0.1";
+inline std::string ENGINE_NAME = "UFox";
 
     class UFoxEngineApp {
     public:
-        explicit UFoxEngineApp(const std::string& title, uint32_t width, uint32_t height): window(CreateUFoxWindow(title, width, height)){}
+        explicit UFoxEngineApp() {}
 
-        void preRun() {
+        void appStart() {
+            const vk::Extent2D winSize{800,800};
+            runtime::MakeApplicationData(appDataBase, ENGINE_NAME,ENGINE_VERSION, winSize);
+            engine::CreateUFoxWindow(window, ENGINE_NAME + " " + ENGINE_VERSION, winSize.width, winSize.width);
             // create only what the test needs
             meshManager.emplace(*window);
             textureManager.emplace(*window);
@@ -38,18 +47,18 @@ export namespace ufox {
             document.emplace(*window, *meshManager, *glyphManager, &*textureManager);
 
             // eStart
-            window->registerCallbackEvent<EventType::eStart>(
+            window->registerCallbackEvent<engine::EventType::eStart>(
                 [](void*) { std::cout << "STARTED" << std::endl; }, nullptr);
 
             // eResize → update camera aspect
-            window->registerCallbackEvent<EventType::eResize>(
+            window->registerCallbackEvent<engine::EventType::eResize>(
                 [](const float& w, const float& h, void* user) {
-                    auto* camera = static_cast<Camera*>(user);
-                    CalculateAspectRatio(w, h, camera->aspectRatio);
+                    auto* camera = static_cast<engine::Camera*>(user);
+                    engine::CalculateAspectRatio(w, h, camera->aspectRatio);
                 }, &mainCamera);
 
             // ePostSystemInit → build test UI
-            window->registerCallbackEvent<EventType::ePostSystemInit>(
+            window->registerCallbackEvent<engine::EventType::ePostSystemInit>(
                 [](const float& w, const float& h, void* user) {
                     auto* doc = static_cast<gui::UIDocument*>(user);
                     if (!doc || !doc->rootElement) return;
@@ -106,43 +115,35 @@ export namespace ufox {
                 }, &document);
         }
 
-        void onRun() {
+        void appRun() {
             window->run();
         }
 
-        void postRun() {
+        void appClose() {
             if (document) {
-                window->unregisterCallbackEvent(EventType::eResize, &mainCamera);
-                window->unregisterCallbackEvent(EventType::ePostSystemInit, &*document);
+                window->unregisterCallbackEvent(engine::EventType::eResize, &mainCamera);
+                window->unregisterCallbackEvent(engine::EventType::ePostSystemInit, &*document);
             }
             // optionals destroy themselves in reverse order
         }
 
         void execution() {
-            preRun();
-            onRun();
-            postRun();
+            appStart();
+            appRun();
+            appClose();
         }
 
-        // accessors that return optional references / pointers
-        [[nodiscard]] UFoxWindow& getWindow() { return *window; }
-
-        [[nodiscard]] std::optional<geometry::MeshManager>& getMeshManager()     { return meshManager; }
-        [[nodiscard]] std::optional<render::TextureManager>& getTextureManager() { return textureManager; }
-        [[nodiscard]] std::optional<font::GlyphManager>& getGlyphManager()       { return glyphManager; }
-        [[nodiscard]] std::optional<gui::UIDocument>& getUIDocument()                { return document; }
-        [[nodiscard]] Camera& getMainCamera()                                    { return mainCamera; }
-
     private:
-        std::unique_ptr<UFoxWindow>                  window{};
+        std::unique_ptr<runtime::ApplicationDataBase> appDataBase{};
+        std::unique_ptr<engine::UFoxWindow>                  window{};
         std::optional<geometry::MeshManager>         meshManager{};
         std::optional<render::TextureManager>        textureManager{};
         std::optional<font::GlyphManager>            glyphManager{};
         std::optional<gui::UIDocument>               document{};
-        Camera                                       mainCamera{};   // cheap, can stay always present
+        engine::Camera                                       mainCamera{};   // cheap, can stay always present
     };
 
-    [[nodiscard]] std::unique_ptr<UFoxEngineApp> CreateUFoxEngine(const std::string& title,uint32_t width,uint32_t height){
-    return std::make_unique<UFoxEngineApp>(title, width, height);
-}
+    void CreateUFoxEngine(std::unique_ptr<UFoxEngineApp>& app) {
+        app = std::make_unique<UFoxEngineApp>();
+    }
 }

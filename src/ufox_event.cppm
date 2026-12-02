@@ -13,45 +13,75 @@ import ufox_lib;
 
 export namespace ufox::event {
 
-struct UFOX_ENGINE_EXPORT ApplicationEventHandler {
-protected:
-  ~ApplicationEventHandler() = default;
 
-public:
-  virtual void onAwake()=0;
-  virtual void onRun()=0;
-  virtual void onClose()=0;
-};
-
-struct UFOX_ENGINE_EXPORT WindowEventHandler {
-protected:
-  ~WindowEventHandler() = default;
-
-public:
-  virtual void onResize(const vk::Extent2D& size)=0;
-  virtual void onFocusGained()=0;
-  virtual void onFocusLost()=0;
-};
-
-struct UFOX_ENGINE_EXPORT RuntimeEventHandler {
+class  UFOX_ENGINE_EXPORT RuntimeEventHandler {
 protected:
   ~RuntimeEventHandler() = default;
+
 public:
+  void executeAppAwake() {
+    onAppAwake();
+  }
+  void executeAppRun() {
+    onAppRun();
+  }
+  void executeAppClose() {
+    onAppClose();
+  }
+  void executeStart() {
+    onStart();
+  }
+  void executeUpdate() {
+    onUpdate();
+  }
+  void executeLateUpdate() {
+    onLateUpdate();
+  }
+  void executeFixedUpdate() {
+    onFixedUpdate();
+  }
+  void executeRender() {
+    onRender();
+  }
+  void executeReconstructBuffers() {
+    onReconstructBuffers();
+  }
+  void executeUpdateBuffers() {
+    onUpdateBuffers();
+  }
+  void executeRecordCommands() {
+    onRecordCommands();
+  }
+  void executeWinResize(const vk::Extent2D& size) {
+    onWinResize(size);
+  }
+  void executeWinFocusGained() {
+    onWinFocusGained();
+  }
+  void executeWinFocusLost() {
+    onWinFocusLost();
+  }
+  void executeWinClose() {
+    onWinClose();
+  }
+
+private:
+  virtual void onAppAwake()=0;
+  virtual void onAppRun()=0;
+  virtual void onAppClose()=0;
   virtual void onStart() =0;
   virtual void onUpdate()=0;
   virtual void onLateUpdate()=0;
   virtual void onFixedUpdate()=0;
   virtual void onRender()=0;
-};
-
-struct UFOX_ENGINE_EXPORT RenderEventHandler {
-protected:
-  ~RenderEventHandler() = default;
-
-public:
   virtual void onReconstructBuffers()=0;
   virtual void onUpdateBuffers()=0;
   virtual void onRecordCommands()=0;
+  virtual void onWinResize(const vk::Extent2D& size)=0;
+  virtual void onWinFocusGained()=0;
+  virtual void onWinFocusLost()=0;
+  virtual void onWinClose()=0;
 };
+
 
 }
