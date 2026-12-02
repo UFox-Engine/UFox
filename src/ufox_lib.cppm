@@ -37,8 +37,6 @@ module;
 
 export module ufox_lib;
 
-
-
 export namespace ufox {
     namespace utilities {
         template <typename TargetType, typename SourceType>
@@ -409,3 +407,4 @@ export namespace ufox {
         };
     }
 }
+

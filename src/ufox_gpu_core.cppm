@@ -30,7 +30,6 @@ export module ufox_gpu_core;
 
 import ufox_lib;
 import ufox_gpu_lib;
-import ufox_core;
 import ufox_windowing;
 
 export namespace ufox::gpu {

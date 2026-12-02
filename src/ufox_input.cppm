@@ -15,7 +15,6 @@ export module ufox_input;
 
 import ufox_lib;
 import ufox_gpu_lib;
-import ufox_core;
 import ufox_windowing;
 
 export  namespace ufox::input {

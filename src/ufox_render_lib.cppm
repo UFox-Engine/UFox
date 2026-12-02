@@ -92,3 +92,4 @@ export namespace ufox::render {
   using TextureDataBindInfo = std::pair<std::vector<std::byte>, vk::Extent2D>;
 }
 
+

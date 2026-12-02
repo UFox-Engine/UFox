@@ -163,7 +163,6 @@ target_sources(UFOX_ENGINE_LIB
         FILES
         src/ufox_key.cppm
         src/ufox_nanoid.cppm
-        src/ufox_core.cppm
         src/ufox_gpu_lib.cppm
         src/ufox_windowing.cppm
 )
@@ -189,36 +188,7 @@ target_sources(UFOX_ENGINE_LIB
         FILES ${CMAKE_CURRENT_BINARY_DIR}/ufox_engine_export.h
 )
 
-add_library(ufox_beta SHARED)
 
-target_sources(ufox_beta
-        PUBLIC
-        FILE_SET CXX_MODULES
-        FILES
-        src/ufox_beta.cppm
-)
-
-target_compile_features(ufox_beta PUBLIC cxx_std_23) 
-
-# Visibility (important for shared libs)
-set_target_properties(ufox_beta PROPERTIES
-        PREFIX ""
-        OUTPUT_NAME "ufox_beta"
-        CXX_VISIBILITY_PRESET hidden
-        VISIBILITY_INLINES_HIDDEN ON
-)
-
-generate_export_header(ufox_beta
-        BASE_NAME UFOX_BETA
-        EXPORT_FILE_NAME ${CMAKE_CURRENT_BINARY_DIR}/ufox_beta_export.h
-)
-
-target_sources(ufox_beta
-        PUBLIC
-        FILE_SET HEADERS
-        BASE_DIRS ${CMAKE_CURRENT_BINARY_DIR}
-        FILES ${CMAKE_CURRENT_BINARY_DIR}/ufox_beta_export.h
-)
 
 add_library(ufox_mathf STATIC)
 target_sources(ufox_mathf
@@ -229,9 +199,6 @@ target_sources(ufox_mathf
 )
 target_link_libraries(ufox_mathf PUBLIC glm-module)
 
-
-
-target_link_libraries(ufox_beta PRIVATE ufox_mathf)
 
 set(LIBS)
 list(APPEND LIBS
@@ -245,7 +212,6 @@ list(APPEND LIBS
         SDL3::SDL3 tinyobjloader
         msdf-atlas-gen::msdf-atlas-gen
         slang::slang
-        ufox_beta
         ufox_mathf
         UFOX_ENGINE_LIB
 )
@@ -322,7 +288,7 @@ add_dependencies(UFoxEngine CopyResources)
 add_subdirectory(thirdparty/nanoid)
 add_dependencies(UFoxEngine nanoid)
 target_link_libraries(UFOX_ENGINE_LIB PRIVATE nanoid SDL3::SDL3 glm-module glfw Vulkan-Headers ufox_mathf)
-target_link_libraries(ufox_beta PRIVATE UFOX_ENGINE_LIB)
+
 
 find_program(GLSL_VALIDATOR glslangValidator HINTS $ENV{VULKAN_SDK}/Bin/ $ENV{VULKAN_SDK}/Bin32/)
 find_program(SLANGC_EXECUTABLE slangc HINTS $ENV{VULKAN_SDK}/Bin/ $ENV{VULKAN_SDK}/Bin32/)

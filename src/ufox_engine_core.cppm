@@ -13,6 +13,7 @@ module;
 #include <thread>
 #include <unordered_set>
 
+
 #ifdef USE_SDL
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -36,9 +37,8 @@ import ufox_gpu_core;
 import ufox_engine_lib;
 import ufox_mathf;
 import ufox_nanoid;
-import ufox_key;
-import ufox_core;
 import ufox_windowing;
+import ufox_key;
 
 export namespace ufox::action {
 
@@ -271,9 +271,8 @@ export namespace ufox::engine {
   };
 
 
-  class UFoxWindow : public SystemBase {
+  class UFoxWindow {
   public:
-    UFoxWindow(std::string_view key = "MainWindow") : SystemBase(key) {}
 
     ~UFoxWindow() {
       if (gpuResource.device) {
@@ -284,7 +283,7 @@ export namespace ufox::engine {
         windowResource->swapchainResource->Clear();
       }
 
-
+      running = false;
 #ifdef USE_SDL
       SDL_RemoveEventWatch(FramebufferResizeCallback, this);
 #endif
@@ -292,10 +291,13 @@ export namespace ufox::engine {
 
     gpu::GraphicDeviceCreateInfo                          gpuCreateInfo{};
     gpu::GPUResources                                     gpuResource{};
-    std::optional<windowing::WindowResource>              windowResource{};
+    std::optional<windowing::WindowResource>                    windowResource{};
     std::optional<gpu::FrameResource>                     frameResource{};
     std::optional<gpu::DepthImageResource>                depthResource{};
     std::optional<action::ActionEventManager>             actionEventManager{};
+
+
+    [[nodiscard]] constexpr bool isRunning() const { return running; }
 
     template<EventType Type>
     void registerCallbackEvent(EventTraits<Type>::Handler callback, void* user) {
@@ -316,6 +318,9 @@ export namespace ufox::engine {
       case EventType::eStart:
         startEvents.remove(user);
         break;
+      case EventType::eGainsFocus:
+        gainsFocusEvents.remove(user);
+        break;
       case EventType::ePreDraw:
         preDrawEvents.remove(user);
         break;
@@ -334,11 +339,13 @@ export namespace ufox::engine {
       }
     }
 
-    template<EventType Type>auto& getEventList() {
+    template<EventType Type>
+auto& getEventList() {
       if constexpr (Type == EventType::eResize)               { return resizeEventHandlers; }
       else if constexpr (Type == EventType::eSystemInit)      { return systemInitEvents; }
       else if constexpr (Type == EventType::ePostSystemInit)  { return postSystemInitEvents; }
       else if constexpr (Type == EventType::eStart)           { return startEvents; }
+      else if constexpr (Type == EventType::eGainsFocus)      { return gainsFocusEvents; }
       else if constexpr (Type == EventType::ePreDraw)         { return preDrawEvents; }
       else if constexpr (Type == EventType::eUpdateBuffer)    { return updateBufferEvents; }
       else if constexpr (Type == EventType::eRenderPass)      { return renderPassEvents; }
@@ -382,10 +389,6 @@ export namespace ufox::engine {
       return windowResource->swapchainResource.value().getImageCount();
     }
 
-    [[nodiscard]] vk::Extent2D getExtent() const {
-      return windowResource->extent;
-    }
-
     void pauseFrame() {
       pauseRendering = true;
     }
@@ -394,157 +397,34 @@ export namespace ufox::engine {
       enabledPreDraw = true;
     }
 
-    void waitGPUIdle() const {
-      if (gpuResource.device) {
-        gpuResource.device->waitIdle();
-      }
-    }
+    void run() {
+#ifdef USE_SDL
+      running = true;
+      SDL_Event event;
 
-    int awake() override{
       float width, height = 0;
       windowResource->getExtent(width, height);
 
       executeSystemInit();
       executePostSystemInit(width,height);
-      return 0;
-    }
 
-    int events(RunTimeContext& ctx) override{
-      switch (ctx.event.type) {
-        case SDL_EVENT_QUIT: {
-          if (gpuResource.device) {
-            gpuResource.device->waitIdle();
-          }
-          pauseRendering = true;
-          if (windowResource->swapchainResource) {
-            windowResource->swapchainResource->Clear();
-          }
-
-          ctx.isRunning = false;
-          SDL_RemoveEventWatch(FramebufferResizeCallback, this);
-          break;
-        }
-        case SDL_EVENT_WINDOW_MOVED: {
-          windowResource->position = vk::Offset2D{ctx.event.window.data1,ctx.event.window.data2};
-          break;
-        }
-        case SDL_EVENT_WINDOW_MINIMIZED: {
-          pauseRendering = true;
-
-          break;
-        }
-        case SDL_EVENT_WINDOW_RESTORED: {
-          if (pauseRendering)
-            pauseRendering = false;
-
-          break;
-        }
-        case SDL_EVENT_MOUSE_MOTION:
-          dispatchPointer({PointerPhase::eMove, PointerButton::eNone,
-                           {ctx.event.motion.x, ctx.event.motion.y}, {ctx.event.motion.xrel, ctx.event.motion.yrel}, 0});
-          break;
-        case SDL_EVENT_MOUSE_BUTTON_DOWN:
-          SDL_CaptureMouse(true);                               // keep receiving motion/up while dragging outside the window
-          dispatchPointer({PointerPhase::eDown, ToPointerButton(ctx.event.button.button),
-                           {ctx.event.button.x, ctx.event.button.y}, {}, ctx.event.button.clicks});
-          break;
-        case SDL_EVENT_MOUSE_BUTTON_UP:
-          dispatchPointer({PointerPhase::eUp, ToPointerButton(ctx.event.button.button),
-                           {ctx.event.button.x, ctx.event.button.y}, {}, ctx.event.button.clicks});
-          if (SDL_GetMouseState(nullptr, nullptr) == 0) SDL_CaptureMouse(false);
-          break;
-        case SDL_EVENT_MOUSE_WHEEL:
-          dispatchPointer({PointerPhase::eWheel, PointerButton::eNone,
-                           {ctx.event.wheel.mouse_x, ctx.event.wheel.mouse_y}, {ctx.event.wheel.x, ctx.event.wheel.y}, 0});
-          break;
-        case SDL_EVENT_WINDOW_MOUSE_LEAVE:
-          dispatchPointer({PointerPhase::eLeave, PointerButton::eNone, {-1.0f, -1.0f}, {}, 0});
-          break;
-
-        default: {}
-        }
-
-      actionEventManager->writingActionContext(ctx.event);
-
-      return 0;
-    }
-
-    int start(RunTimeContext& ctx) override {return 0;}
-
-    int update(RunTimeContext& ctx) override {
-      executeProcessInput();
-      return 0;
-    }
-
-    int lateUpdate(RunTimeContext& ctx) override {return 0;}
-
-    int fixedUpdate(RunTimeContext& ctx) override {return 0;}
-
-    void prepareRenderStart() {
-      if (preDrawEvents.empty() || !enabledPreDraw) return;
-      gpuResource.device->waitIdle();
-    }
-
-    void prepareRenderEnd() {enabledPreDraw = false;}
-
-    int prepareRender() override {return 0;}
-
-    const vk::raii::CommandBuffer* render() {
-      while ( vk::Result::eTimeout == gpuResource.device->waitForFences( *frameResource->getCurrentDrawFence(), vk::True, UINT64_MAX ) )
-        ;
-
-      if (pauseRendering) return nullptr;
-
-      auto [result, imageIndex] = windowResource->swapchainResource->swapChain->acquireNextImage(UINT64_MAX, frameResource->getCurrentPresentCompleteSemaphore(), nullptr);
-      windowResource->swapchainResource->currentImageIndex = imageIndex;
-      gpuResource.device->resetFences(*frameResource->getCurrentDrawFence());
-      if (result == vk::Result::eErrorOutOfDateKHR) {
-        debug::log(debug::LogLevel::eInfo, "Recreating swapchain due to acquireNextImage failure");
-        recreateSwapchain();
-        return nullptr;
+      while (running) {
+        executeStart();
+        sdlPollEvents(event, running);
+        executeProcessInput();
+        executePreDraw();
+        drawFrame();
       }
-      if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
-        throw std::runtime_error("Failed to acquire swapchain image");
+#else
+      executeSystemInit();
+      executeResourceInitEvents();
+
+      while (!glfwWindowShouldClose(windowResource->getHandle())) {
+        executeStart();
+        glfwPollEvents();
+        drawFrame();
       }
-
-      executeUpdateBuffer(imageIndex);
-
-      const vk::raii::CommandBuffer& cmb = frameResource->getCurrentCommandBuffer();
-      cmb.reset();
-      recordCommandBuffer(cmb, imageIndex);
-
-
-      return &cmb;
-    }
-
-    void postRender(const vk::raii::CommandBuffer* cmb) {
-      vk::PipelineStageFlags waitDestinationStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput);
-      vk::SubmitInfo submitInfo{};
-      submitInfo.setWaitSemaphoreCount(1)
-                .setPWaitSemaphores(&*frameResource->getCurrentPresentCompleteSemaphore())
-                .setPWaitDstStageMask(&waitDestinationStageMask)
-                .setCommandBufferCount(1)
-                .setPCommandBuffers(&**cmb)
-                .setSignalSemaphoreCount(1)
-                .setPSignalSemaphores(&*windowResource->swapchainResource->getCurrentRenderFinishedSemaphore());
-      gpuResource.graphicsQueue->submit(submitInfo, frameResource->getCurrentDrawFence());
-      vk::PresentInfoKHR presentInfo{};
-      presentInfo.setWaitSemaphoreCount(1)
-                 .setPWaitSemaphores(&*windowResource->swapchainResource->getCurrentRenderFinishedSemaphore())
-                 .setSwapchainCount(1)
-                 .setPSwapchains(&**windowResource->swapchainResource->swapChain)
-                 .setPImageIndices(&windowResource->swapchainResource->currentImageIndex);
-
-      const auto result = gpuResource.presentQueue->presentKHR(presentInfo);
-      if (result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR || framebufferResized) {
-        framebufferResized = false;
-        recreateSwapchain();
-        return;
-      }
-      if (result != vk::Result::eSuccess) {
-        throw std::runtime_error("Failed to present swapchain image");
-      }
-      frameResource->continueNextFrame();
+#endif
     }
 
     template<Arithmetic T>
@@ -556,8 +436,8 @@ export namespace ufox::engine {
       recreateSwapchain();
       updateScreenProjectionBuffer(fw, fh);
       executeResize(fw, fh);
-      prepareRender();
-      if (const auto cmb = render()) postRender(cmb);
+      executePreDraw();
+      drawFrame();
     }
 
     [[nodiscard]] vk::DescriptorBufferInfo makeScreenViewProjectionBufferInfo() const {
@@ -580,13 +460,14 @@ export namespace ufox::engine {
     EventList<PostSystemInitEventHandler>                         postSystemInitEvents{};
     EventList<ResizeEventHandler>                                 resizeEventHandlers{};
     EventList<StartEventHandler>                                  startEvents{};
-
+    EventList<GainsFocusEventHandler>                             gainsFocusEvents{};
     EventList<PreDrawEventHandler>                                preDrawEvents{};
     EventList<UpdateBufferEventHandler>                           updateBufferEvents{};
     EventList<RenderPassEventHandler>                             renderPassEvents{};
     EventList<PointerEventHandler>                                pointerEvents{};
     EventList<ProcessInputEventHandler>                           processInputEvents{};
 
+    bool                                                          running {false};
     bool                                                          framebufferResized {false};
     bool                                                          pauseRendering {false};
     bool                                                          startFrameExecuted {false};
@@ -602,10 +483,9 @@ export namespace ufox::engine {
     }
 
     void updateScreenProjectionBuffer(const float& width, const float& height) const {
-      if (width < 1.0f || height < 1.0f) return;   // minimized: keep the last good matrix
       if (screenViewProjectionBuffer.has_value()) {
         const glm::mat4 viewProject = SCREEN_VIEW_METRIX * CalculateScreenProjectionMatrix(width, height);
-        gpu::CopyToDevice(*screenViewProjectionBuffer->memory, &viewProject, MAT4_BUFFER_SIZE);
+        gpu::CopyToDevice(*screenViewProjectionBuffer->memory,&viewProject, MAT4_BUFFER_SIZE);
       }
     }
 
@@ -627,9 +507,21 @@ export namespace ufox::engine {
       startFrameExecuted = true;
     }
 
+    void executeGainsFocus() const {
+      if (gainsFocusEvents.empty()) return;
+      gainsFocusEvents.execute();
+    }
+
     void executeResize(const float& width, const float& height) {
       if (resizeEventHandlers.empty()) return;
       resizeEventHandlers.execute(width, height);
+    }
+
+    void executePreDraw() {
+      if (preDrawEvents.empty() || !enabledPreDraw) return;
+      gpuResource.device->waitIdle();
+      preDrawEvents.execute();
+      enabledPreDraw = false;
     }
 
     void executeUpdateBuffer(const uint32_t& imageIndex) const {
@@ -710,6 +602,128 @@ export namespace ufox::engine {
       cmb.end();
     }
 
+    void drawFrame() {
+      while ( vk::Result::eTimeout == gpuResource.device->waitForFences( *frameResource->getCurrentDrawFence(), vk::True, UINT64_MAX ) )
+        ;
+
+      if (pauseRendering) {return;}
+
+      auto [result, imageIndex] = windowResource->swapchainResource->swapChain->acquireNextImage(UINT64_MAX, frameResource->getCurrentPresentCompleteSemaphore(), nullptr);
+      windowResource->swapchainResource->currentImageIndex = imageIndex;
+      gpuResource.device->resetFences(*frameResource->getCurrentDrawFence());
+      if (result == vk::Result::eErrorOutOfDateKHR) {
+        debug::log(debug::LogLevel::eInfo, "Recreating swapchain due to acquireNextImage failure");
+        recreateSwapchain();
+        return;
+      }
+      if (result != vk::Result::eSuccess && result != vk::Result::eSuboptimalKHR) {
+        throw std::runtime_error("Failed to acquire swapchain image");
+      }
+
+      executeUpdateBuffer(imageIndex);
+
+      const vk::raii::CommandBuffer& cmb = frameResource->getCurrentCommandBuffer();
+      cmb.reset();
+      recordCommandBuffer(cmb, imageIndex);
+
+
+      vk::PipelineStageFlags waitDestinationStageMask(vk::PipelineStageFlagBits::eColorAttachmentOutput);
+      vk::SubmitInfo submitInfo{};
+      submitInfo.setWaitSemaphoreCount(1)
+                .setPWaitSemaphores(&*frameResource->getCurrentPresentCompleteSemaphore())
+                .setPWaitDstStageMask(&waitDestinationStageMask)
+                .setCommandBufferCount(1)
+                .setPCommandBuffers(&*cmb)
+                .setSignalSemaphoreCount(1)
+                .setPSignalSemaphores(&*windowResource->swapchainResource->getCurrentRenderFinishedSemaphore());
+      gpuResource.graphicsQueue->submit(submitInfo, frameResource->getCurrentDrawFence());
+      vk::PresentInfoKHR presentInfo{};
+      presentInfo.setWaitSemaphoreCount(1)
+                 .setPWaitSemaphores(&*windowResource->swapchainResource->getCurrentRenderFinishedSemaphore())
+                 .setSwapchainCount(1)
+                 .setPSwapchains(&**windowResource->swapchainResource->swapChain)
+                 .setPImageIndices(&windowResource->swapchainResource->currentImageIndex);
+
+      result = gpuResource.presentQueue->presentKHR(presentInfo);
+      if (result == vk::Result::eErrorOutOfDateKHR || result == vk::Result::eSuboptimalKHR || framebufferResized) {
+        framebufferResized = false;
+        recreateSwapchain();
+        return;
+      }
+      if (result != vk::Result::eSuccess) {
+        throw std::runtime_error("Failed to present swapchain image");
+      }
+      frameResource->continueNextFrame();
+    }
+
+    void sdlPollEvents(SDL_Event& event , bool& running) {
+      while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+        case SDL_EVENT_QUIT: {
+          if (gpuResource.device) {
+            gpuResource.device->waitIdle();
+          }
+          pauseRendering = true;
+          if (windowResource->swapchainResource) {
+            windowResource->swapchainResource->Clear();
+          }
+
+          running = false;
+          SDL_RemoveEventWatch(FramebufferResizeCallback, this);
+          break;
+        }
+        case SDL_EVENT_WINDOW_MOVED: {
+          windowResource->position = vk::Offset2D{event.window.data1,event.window.data2};
+          break;
+        }
+        case SDL_EVENT_WINDOW_MINIMIZED: {
+          pauseRendering = true;
+
+          break;
+        }
+        case SDL_EVENT_WINDOW_RESTORED: {
+          if (pauseRendering)
+            pauseRendering = false;
+
+          break;
+        }
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:{
+
+          gpuResource.device->waitIdle();
+          executeGainsFocus();
+          requestPreDraw();
+
+          debug::log(debug::LogLevel::eInfo, "Window gains focus");
+
+          break;
+        }
+        case SDL_EVENT_MOUSE_MOTION:
+          dispatchPointer({PointerPhase::eMove, PointerButton::eNone,
+                           {event.motion.x, event.motion.y}, {event.motion.xrel, event.motion.yrel}, 0});
+          break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+          SDL_CaptureMouse(true);                               // keep receiving motion/up while dragging outside the window
+          dispatchPointer({PointerPhase::eDown, ToPointerButton(event.button.button),
+                           {event.button.x, event.button.y}, {}, event.button.clicks});
+          break;
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+          dispatchPointer({PointerPhase::eUp, ToPointerButton(event.button.button),
+                           {event.button.x, event.button.y}, {}, event.button.clicks});
+          if (SDL_GetMouseState(nullptr, nullptr) == 0) SDL_CaptureMouse(false);
+          break;
+        case SDL_EVENT_MOUSE_WHEEL:
+          dispatchPointer({PointerPhase::eWheel, PointerButton::eNone,
+                           {event.wheel.mouse_x, event.wheel.mouse_y}, {event.wheel.x, event.wheel.y}, 0});
+          break;
+        case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+          dispatchPointer({PointerPhase::eLeave, PointerButton::eNone, {-1.0f, -1.0f}, {}, 0});
+          break;
+
+        default: {}
+        }
+        actionEventManager->writingActionContext(event);
+      }
+    }
   };
 
 #ifdef USE_SDL
@@ -728,8 +742,8 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 #endif
 
 
-  std::unique_ptr<UFoxWindow> CreateUFoxWindow(const std::string_view title, const uint32_t& width, const uint32_t& height) {
-    auto window = std::make_unique<UFoxWindow>("");
+  std::unique_ptr<UFoxWindow> CreateUFoxWindow(const std::string& title, const uint32_t& width, const uint32_t& height) {
+    auto window = std::make_unique<UFoxWindow>();
 
     window->gpuCreateInfo = gpu::CreateGraphicDeviceInfo();
     window->gpuResource.context.emplace();

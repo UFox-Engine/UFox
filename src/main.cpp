@@ -5,7 +5,7 @@ import ufox_engine_app;
 
 int main() {
   try {
-    std::unique_ptr<ufox::UFoxEngineApp> engine = std::make_unique<ufox::UFoxEngineApp>();
+    std::unique_ptr<ufox::UFoxEngineApp> engine = std::make_unique<ufox::UFoxEngineApp>("UFox",800,800);
     if (engine == nullptr) throw std::runtime_error("Failed to create engine");
     engine->execution();
   } catch (const std::exception& e) {

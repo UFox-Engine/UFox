@@ -22,10 +22,8 @@ export module ufox_engine_lib;
 
 import ufox_lib;
 import ufox_gpu_lib;
-import ufox_key;
-import ufox_core;
 import ufox_windowing;
-
+import ufox_key;
 
 export namespace ufox::action {
 enum class ActionEventType : uint8_t {
@@ -95,6 +93,7 @@ export namespace ufox::engine {
   using SystemInitEventHandler = void(*)(void* user);
   using PostSystemInitEventHandler = void(*)(const float& w, const float& h, void* user);
   using StartEventHandler = void(*)(void* user);
+  using GainsFocusEventHandler = void(*)(void* user);
   using PreDrawEventHandler = void(*)(void* user);
   using UpdateBufferEventHandler = void(*)(const uint32_t& currentImage, void* user);
   using RenderPassEventHandler = void(*)(const vk::raii::CommandBuffer& cmb, const uint32_t& imageIndex, const windowing::WindowResource& winResource, const vk::RenderingAttachmentInfo& colorAttachment, const vk::RenderingAttachmentInfo& stencilAttachment, void* user );
@@ -122,6 +121,10 @@ export namespace ufox::engine {
     using Handler = StartEventHandler;
   };
 
+  template<>
+  struct EventTraits<EventType::eGainsFocus> {
+    using Handler = GainsFocusEventHandler;
+  };
 
   template<>
   struct EventTraits<EventType::ePreDraw> {
@@ -302,15 +305,16 @@ export namespace ufox::engine {
 }
 
 
-namespace std {
-template <>
-struct hash<ufox::KeyID> {          // or ufox::engine::KeyID if still nested
-  [[nodiscard]] size_t operator()(const ufox::KeyID& id) const noexcept {
-    return std::hash<std::string_view>{}(id.view());
-  }
-};
-}
 
+
+namespace std {
+  template <>
+  struct hash<ufox::KeyID>{
+    [[nodiscard]] size_t operator()(const ufox::KeyID& id) const noexcept{
+      return std::hash<std::string>{}(id.data);
+    }
+  };
+}
 
 
 

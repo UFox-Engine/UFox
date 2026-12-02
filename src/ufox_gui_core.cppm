@@ -4,6 +4,7 @@ module;
 #define GLM_FORCE_RADIANS
 #include "glm/vec2.hpp"
 
+
 #include <SDL3/SDL_surface.h>
 #include <_mingw_mac.h>
 #include <glm/glm.hpp>
@@ -30,9 +31,8 @@ import ufox_render_lib;
 import ufox_render_core;
 import ufox_font_lib;
 import ufox_font_core;
-import ufox_key;
-import ufox_core;
 import ufox_windowing;
+import ufox_key;
 
 using namespace ufox::geometry;
 using namespace ufox::render;
@@ -377,7 +377,7 @@ export namespace ufox::gui {
             _dynamicMap.emplace(style, newIndex);
             StyleStaticData* gpuSlot = static_cast<StyleStaticData*>(_stylePaletteMemory) + newIndex;
             *gpuSlot = style;
-            
+
             return newIndex;
         }
 
@@ -997,7 +997,7 @@ export namespace ufox::gui {
             window->registerCallbackEvent<EventType::ePostSystemInit>([](const float& w, const float& h, void* user) { static_cast<UIDocument*>(user)->onPostSystemInit(w,h);}, this);
             window->registerCallbackEvent<EventType::eStart>([](void* user) { static_cast<UIDocument*>(user)->onStart();}, this);
             window->registerCallbackEvent<EventType::eResize>([](const float& w, const float& h, void* user) {  static_cast<UIDocument*>(user)->onResize(w,h);}, this);
-            //window->registerCallbackEvent<EventType::eGainsFocus>([](void* user) { static_cast<UIDocument*>(user)->onGainsFocus();}, this);
+            window->registerCallbackEvent<EventType::eGainsFocus>([](void* user) { static_cast<UIDocument*>(user)->onGainsFocus();}, this);
             window->registerCallbackEvent<EventType::ePreDraw>([](void* user) { static_cast<UIDocument*>(user)->onPreDraw();}, this);
             window->registerCallbackEvent<EventType::eUpdateBuffer>([](const uint32_t& currentImage, void* user){ static_cast<UIDocument*>(user)->onLayoutChanged(currentImage);}, this);
             window->registerCallbackEvent<EventType::eRenderPass>([](const vk::raii::CommandBuffer& cmb,const uint32_t& imageIndex, const windowing::WindowResource& winResource,
@@ -1017,7 +1017,7 @@ export namespace ufox::gui {
                 window->unregisterCallbackEvent(EventType::ePostSystemInit,this);
                 window->unregisterCallbackEvent(EventType::eStart,this);
                 window->unregisterCallbackEvent(EventType::eResize,this);
-                //window->unregisterCallbackEvent(EventType::eGainsFocus,this);
+                window->unregisterCallbackEvent(EventType::eGainsFocus,this);
                 window->unregisterCallbackEvent(EventType::ePreDraw,this);
                 window->unregisterCallbackEvent(EventType::eUpdateBuffer,this);
                 window->unregisterCallbackEvent(EventType::eRenderPass,this);
@@ -1568,3 +1568,4 @@ void flushPointerQueue() {
         document.forgetPointerTarget(removed);
     }
 }
+
