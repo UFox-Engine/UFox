@@ -22,6 +22,8 @@ import ufox_engine_core;
 import ufox_render_lib;
 import ufox_render_core;
 import ufox_key;
+import ufox_runtime_lib;
+import ufox_runtime_core;
 
 using namespace ufox::engine;
 
@@ -330,23 +332,19 @@ export namespace ufox::font {
         return KeyID{name.substr(0, name.find('-'))};
     }
 
+
+
     class GlyphManager;
     const KeyID* MakeGlyphContent(GlyphManager& manager,const KeyID& atlasTextureID,const ResourceContextCreateInfo& info,const GlyphUnicodeBlock& block,const FontType& style, const GlyphFontMetrics& metrics,const std::vector<GlyphContext>& glyphs);
 
     class GlyphManager final : public ResourceManagerBase {
     public:
-        explicit GlyphManager(UFoxWindow& _window, render::TextureManager& _textureManager): ResourceManagerBase(_window, FONT_RESOURCE_PATH, FONT_RESOURCE_EXTENSIONS), textureManager(_textureManager) {
-            window->registerCallbackEvent<EventType::eSystemInit>([](void* user){static_cast<GlyphManager*>(user)->onSystemInit(); }, this);
-            window->registerCallbackEvent<EventType::eGainsFocus>([](void* user){static_cast<GlyphManager*>(user)->onGainsFocus(); }, this);
-
+        explicit GlyphManager(const runtime::ApplicationDataBase& appData_, render::TextureManager& _textureManager): ResourceManagerBase(GLYPH_MANAGER_KEY_NAME, appData_, FONT_RESOURCE_PATH, FONT_RESOURCE_EXTENSIONS), textureManager(_textureManager) {
             for (const auto b : {GlyphUnicodeBlock::eLGC, GlyphUnicodeBlock::eJP, GlyphUnicodeBlock::eTHAI})
                 fonts_.try_emplace(b);
         }
 
-        ~GlyphManager() override {
-            window->unregisterCallbackEvent(EventType::eSystemInit,this);
-            window->unregisterCallbackEvent(EventType::eGainsFocus,this);
-        }
+        ~GlyphManager() override {}
 
         void onMakeResource(ResourceContextCreateInfo& info) override {
             const std::string folderName = info.sourcePath.parent_path().filename().string();
@@ -383,30 +381,7 @@ export namespace ufox::font {
             }
         }
 
-        void onSystemInit() override {
-            ReadResourceContextMetaData(directory, sourceExtensions, this);
-            debug::log(debug::LogLevel::eInfo, "GlyphManager: init success");
-        }
 
-        void onPostSystemInit(const float &width, const float &height) override {}
-
-        void onGainsFocus() override {
-            refreshResource();
-
-            for (auto &ctx : container | std::views::values) {
-                auto& file = ctx.sourcePath;
-                std::string lastWriteTimeStr;
-                GetFileWriteTime(file, lastWriteTimeStr);
-
-                if (lastWriteTimeStr != ctx.lastWriteTime) {
-                    ResourceContextCreateInfo info{};
-                    MakeResourceContextCreateInfo(ctx, info, lastWriteTimeStr);
-                    onMakeResource(info);
-                }
-            }
-        }
-
-        void onPreDraw() override {}
 
         const KeyID* makeGlyph(const KeyID& atlasTextureID,const ResourceContextCreateInfo& info,const GlyphUnicodeBlock& block,const FontType& style, const GlyphFontMetrics& metrics,const std::vector<GlyphContext>& glyphs){
             KeyID id = atlasTextureID;
@@ -454,6 +429,27 @@ export namespace ufox::font {
     private:
         render::TextureManager& textureManager;
         std::unordered_map<GlyphUnicodeBlock, std::unordered_map<KeyID, GlyphTypeKey, KeyIDHash, KeyIDEq>> fonts_;
+
+        void onAppStarted() override {
+            ReadResourceContextMetaData(directory, sourceExtensions, this);
+            debug::log(debug::LogLevel::eInfo, "GlyphManager: init success");
+        }
+
+        void onWinFocusGained() override {
+            refreshResource();
+
+            for (auto &ctx : container | std::views::values) {
+                auto& file = ctx.sourcePath;
+                std::string lastWriteTimeStr;
+                GetFileWriteTime(file, lastWriteTimeStr);
+
+                if (lastWriteTimeStr != ctx.lastWriteTime) {
+                    ResourceContextCreateInfo info{};
+                    MakeResourceContextCreateInfo(ctx, info, lastWriteTimeStr);
+                    onMakeResource(info);
+                }
+            }
+        }
 
         BuiltInResources MakeFontBuiltInResources(GlyphManager& manager);
 

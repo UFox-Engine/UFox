@@ -33,6 +33,8 @@ import ufox_font_lib;
 import ufox_font_core;
 import ufox_windowing;
 import ufox_key;
+import ufox_runtime_core;
+import ufox_runtime_lib;
 
 using namespace ufox::geometry;
 using namespace ufox::render;
@@ -312,17 +314,12 @@ export namespace ufox::gui {
 
     class GUIPaletteManager {
     public:
-        explicit GUIPaletteManager(UFoxWindow* window, UIDocument* document) : _window(window), _document(document){
-            if (_window != nullptr) {
-                _window->registerCallbackEvent<EventType::eSystemInit>([](void* user) { static_cast<GUIPaletteManager*>(user)->init();}, this);
-            }
+        explicit GUIPaletteManager(UIDocument* document, const gpu::GPUResources& gpu_) :_document(document), gpu(gpu_) {
+            init();
         }
 
         ~GUIPaletteManager() {
             destroyBuffer();
-            if (_window != nullptr) {
-                _window->unregisterCallbackEvent(EventType::eSystemInit,this);
-            }
         }
 
         void addPreset(const std::string_view name,const StyleStaticData& data) {
@@ -395,15 +392,11 @@ export namespace ufox::gui {
         }
 
     private:
-
-
         void init() {
             makeStylePaletteSSBO();
         }
 
         void makeStylePaletteSSBO() {
-            if (_window == nullptr) return;
-            const gpu::GPUResources& gpu = _window->gpuResource;
             destroyBuffer();
 
             const auto limited = gpu.maxStorageBufferRange / sizeof(StyleStaticData);
@@ -441,8 +434,9 @@ export namespace ufox::gui {
             }
         };
 
-        UFoxWindow*                                                                             _window{nullptr};
-        UIDocument*                                                                               _document{nullptr};
+
+        UIDocument*                                                                             _document{nullptr};
+        const gpu::GPUResources&                                                                gpu;
         gpu::Buffer                                                                             _stylePaletteSSBO{};
         void*                                                                                   _stylePaletteMemory{nullptr};
 
@@ -988,39 +982,24 @@ export namespace ufox::gui {
         for (auto* branch : el.branchChildren) SyncSubtree(*branch, textureManager, paletteManager);
     }
 
-    inline KeyID TESTER_TEXTURE_ID{"grok-image-b9472c20-0cfc-4f3d-b558-d5c3066aa081.jpg"};
 
-    class  UIDocument {
+
+    class  UIDocument: runtime::EventSystemBase{
     public:
-        explicit UIDocument(UFoxWindow& _window, MeshManager& _meshManager, font::GlyphManager& _glyphManager, TextureManager* _textureManager = nullptr) : window(&_window) , meshManager(&_meshManager), glyphManager(&_glyphManager), textureManager(_textureManager) {
-            window->registerCallbackEvent<EventType::eSystemInit>([](void* user) { static_cast<UIDocument*>(user)->init();}, this);
-            window->registerCallbackEvent<EventType::ePostSystemInit>([](const float& w, const float& h, void* user) { static_cast<UIDocument*>(user)->onPostSystemInit(w,h);}, this);
-            window->registerCallbackEvent<EventType::eStart>([](void* user) { static_cast<UIDocument*>(user)->onStart();}, this);
-            window->registerCallbackEvent<EventType::eResize>([](const float& w, const float& h, void* user) {  static_cast<UIDocument*>(user)->onResize(w,h);}, this);
-            window->registerCallbackEvent<EventType::eGainsFocus>([](void* user) { static_cast<UIDocument*>(user)->onGainsFocus();}, this);
-            window->registerCallbackEvent<EventType::ePreDraw>([](void* user) { static_cast<UIDocument*>(user)->onPreDraw();}, this);
-            window->registerCallbackEvent<EventType::eUpdateBuffer>([](const uint32_t& currentImage, void* user){ static_cast<UIDocument*>(user)->onLayoutChanged(currentImage);}, this);
-            window->registerCallbackEvent<EventType::eRenderPass>([](const vk::raii::CommandBuffer& cmb,const uint32_t& imageIndex, const windowing::WindowResource& winResource,
-            const vk::RenderingAttachmentInfo& colorAttachment, const vk::RenderingAttachmentInfo& stencilAttachment, void* user ) { static_cast<UIDocument*>(user)->drawCanvas(cmb, imageIndex, winResource, colorAttachment, stencilAttachment);}, this);
+        explicit UIDocument(UFoxWindow& _window,const runtime::ApplicationDataBase& appData_, MeshManager& _meshManager, font::GlyphManager& _glyphManager, TextureManager& _textureManager) :EventSystemBase(UI_DOCUMENT_KEY_NAME.data, appData_), window(&_window) , meshManager(&_meshManager), glyphManager(_glyphManager), textureManager(_textureManager)  {
+            window->addSystem(UI_DOCUMENT_KEY_NAME, this);
             window->registerCallbackEvent<EventType::ePointer>([](const PointerEvent& e, void* user) { return static_cast<UIDocument*>(user)->onPointer(e); }, this);
-            window->registerCallbackEvent<EventType::eProcessInput>([](void* user) { static_cast<UIDocument*>(user)->flushPointerQueue(); }, this);paletteManager = std::make_unique<GUIPaletteManager>(window, this);
+            window->registerCallbackEvent<EventType::eProcessInput>([](void* user) { static_cast<UIDocument*>(user)->flushPointerQueue(); }, this);paletteManager = std::make_unique<GUIPaletteManager>(this, *appData_.gpu);
         }
 
-        ~UIDocument() {
+        ~UIDocument() override {
             hovered_ = nullptr;
             pressed_ = nullptr;
             pointerQueue_.clear();
             rootElement.reset();
 
             if (window != nullptr) {
-                window->unregisterCallbackEvent(EventType::eSystemInit,this);
-                window->unregisterCallbackEvent(EventType::ePostSystemInit,this);
-                window->unregisterCallbackEvent(EventType::eStart,this);
-                window->unregisterCallbackEvent(EventType::eResize,this);
-                window->unregisterCallbackEvent(EventType::eGainsFocus,this);
-                window->unregisterCallbackEvent(EventType::ePreDraw,this);
-                window->unregisterCallbackEvent(EventType::eUpdateBuffer,this);
-                window->unregisterCallbackEvent(EventType::eRenderPass,this);
+                window->removeSystem(UI_DOCUMENT_KEY_NAME);
                 window->unregisterCallbackEvent(EventType::ePointer, this);
                 window->unregisterCallbackEvent(EventType::eProcessInput, this);
 
@@ -1031,59 +1010,6 @@ export namespace ufox::gui {
                 meshManager = nullptr;
             }
 
-            if (textureManager != nullptr) {
-                textureManager = nullptr;
-            }
-        }
-
-        void init() {
-            const auto& gpuResources = window->gpuResource;
-            repeatSamplers.reserve(REPEAT_SAMPLER_CONFIGS.size());
-
-            for (auto [addressModeU, addressModeV, addressModeW, borderColor] : REPEAT_SAMPLER_CONFIGS) {
-                gpu::MakeSampler(
-                    gpuResources,
-                    repeatSamplers,
-                    addressModeU,
-                    addressModeV,
-                    addressModeW,
-                    borderColor
-                );
-            }
-
-            rootElement = std::make_unique<VisualElement>(KeyID("root"),"Root");
-            rootElement->setAsRenderRoot(this);
-            rootElement->style.backgroundColor = glm::vec4{0.0f, 0.0f, 0.0f, 0.0f};
-            rootElement->style.direction = discadelta::FlexDirection::eRow;
-            rootElement->style.displayOverflowMode = DisplayOverflowMode::eHidden;
-            rootElement->style.justifyContent = discadelta::JustifyContentMode::eStart;
-            rootElement->style.flexCompress =1.0f;
-            rootElement->style.flexExpand =1.0f;
-            rootElement->style.alignItems = discadelta::AlignMode::eStart;
-
-            debug::log(debug::LogLevel::eInfo, "GUI UIDocument Init : Susses");
-        }
-
-        void onPostSystemInit(const float& width, const float& height) {
-            if (meshManager != nullptr){
-                ResourceContextCreateInfo info{};
-                info.setName(RECT_MESH_NAME)
-                    .setSourceType(SourceType::eBuiltIn)
-                    .setCategory("GUI");
-                meshID = MakeMeshContent(*meshManager, RectVertices, RectIndices, info);
-                mesh = meshManager->getMesh(*meshID);
-            }
-
-            samplerImageCount = textureManager->getMaxDescriptorSetSamplerImages(samplerImageCount);
-
-            const gpu::GPUResources& gpu = window->gpuResource;
-            const std::vector<char> shaderCode = UFoxWindow::ReadFileChar("res/shaders/test.slang.spv");
-            makeSSBO(window->gpuResource);
-            makeDescriptorSetLayout(gpu);
-            makePipelineLayout(gpu);
-            makePipeline(gpu, window->depthResource->format, *window->windowResource->swapchainResource, shaderCode);
-            makeDescriptorPool(gpu, *window->windowResource->swapchainResource);
-            makeDescriptorSets(*window, window->getImageCount());
         }
 
         void markGUITreeStructureChanged() noexcept {
@@ -1117,16 +1043,15 @@ export namespace ufox::gui {
         }
 
         [[nodiscard]] font::Glyph* GetGlyph(const Style& style) const {
-            if (glyphManager == nullptr) return nullptr;
-            return glyphManager->getGlyph(style.languageCodeBlock, style.fontFamily, style.fontType);
+            return glyphManager.getGlyph(style.languageCodeBlock, style.fontFamily, style.fontType);
         }
 
         std::unique_ptr<VisualElement>                                      rootElement{};
     private:
         UFoxWindow*                                                         window {nullptr};
         MeshManager*                                                        meshManager {nullptr};
-        font::GlyphManager*                                                 glyphManager {nullptr};
-        TextureManager*                                                     textureManager {nullptr};
+        font::GlyphManager&                                           glyphManager;
+        TextureManager&                                               textureManager;
         std::unique_ptr<GUIPaletteManager>                                  paletteManager{nullptr};
 
 
@@ -1154,6 +1079,111 @@ export namespace ufox::gui {
         bool                                                                treeStructureChangedFlag{false};
         bool                                                                layoutChangedFlag{false};
         bool                                                                styleChangedFlag{false};
+
+        void onAppStarted() override {
+            const auto& gpuResources = window->gpuResource;
+            repeatSamplers.reserve(REPEAT_SAMPLER_CONFIGS.size());
+
+            for (auto [addressModeU, addressModeV, addressModeW, borderColor] : REPEAT_SAMPLER_CONFIGS) {
+                gpu::MakeSampler(
+                    gpuResources,
+                    repeatSamplers,
+                    addressModeU,
+                    addressModeV,
+                    addressModeW,
+                    borderColor
+                );
+            }
+
+            rootElement = std::make_unique<VisualElement>(KeyID("root"),"Root");
+            rootElement->setAsRenderRoot(this);
+            rootElement->style.backgroundColor = glm::vec4{0.0f, 0.0f, 0.0f, 0.0f};
+            rootElement->style.direction = discadelta::FlexDirection::eRow;
+            rootElement->style.displayOverflowMode = DisplayOverflowMode::eHidden;
+            rootElement->style.justifyContent = discadelta::JustifyContentMode::eStart;
+            rootElement->style.flexCompress =1.0f;
+            rootElement->style.flexExpand =1.0f;
+            rootElement->style.alignItems = discadelta::AlignMode::eStart;
+
+            debug::log(debug::LogLevel::eInfo, "GUI UIDocument Init : Susses");
+            debug::log(debug::LogLevel::eWarning, "125");
+        }
+
+        void onStart(const runtime::RunTimeContext & ctx) override{
+            auto* v11 = rootElement->createChild<gui::VisualElement>(
+                KeyID{"v11"}, "v11");
+
+            v11->style.backgroundColor = glm::vec4{1.0f, 1.0f, 1.0f, 1.0f};
+            v11->style.flexCompress    = 1.0f;
+            v11->style.flexExpand      = 1.0f;
+            v11->style.maxWidth        = geometry::discadelta::Length{
+                geometry::discadelta::LengthMode::eFlat, 150};
+            v11->style.alignSelf       = geometry::discadelta::AlignMode::eStretch;
+            v11->style.marginLeft = v11->style.marginRight =
+                v11->style.marginTop = v11->style.marginBottom = 0;
+
+            v11->style.borderBottomColor = {0.0f, 0.0f, 1.0f, 1.0f};
+            v11->style.borderBottomWidth = 0;
+            v11->style.borderBottomLeftRadius  = 25;
+            v11->style.borderBottomRightRadius = 17;
+
+            v11->style.borderTopColor = {1.0f, 0.0f, 0.0f, 1.0f};
+            v11->style.borderTopWidth = 0;
+            v11->style.borderTopLeftRadius  = 25;
+            v11->style.borderTopRightRadius = 20;
+
+            v11->style.borderLeftColor  = {1.0f, 0.0f, 1.0f, 1.0f};
+            v11->style.borderLeftWidth  = 0;
+            v11->style.borderRightColor = {1.0f, 1.0f, 0.0f, 1.0f};
+            v11->style.borderRightWidth = 0;
+
+            v11->registerCallbackEvent<gui::ElementEventType::PointerEnter>(
+                [](gui::ElementPointerEvent&, void* user) {
+                    auto* el = static_cast<gui::VisualElement*>(user);
+                    el->style.backgroundColor = {1, 0, 0, 1};
+                    el->markStyleChanged();
+                }, v11);
+
+            v11->registerCallbackEvent<gui::ElementEventType::PointerLeave>(
+                [](gui::ElementPointerEvent&, void* user) {
+                    auto* el = static_cast<gui::VisualElement*>(user);
+                    el->style.backgroundColor = {1, 1, 1, 1};
+                    el->markStyleChanged();
+                }, v11);
+
+            v11->updateMetrics();
+
+            auto* title = rootElement->createChild<gui::Label>(
+                KeyID{"title"}, "title", "cvcvcvcvc", 24.0f);
+            title->setColor({1, 1, 1, 1});
+
+            auto v3 = std::make_unique<gui::VisualElement>("v3");
+            rootElement->add(std::move(v3));
+
+            if (meshManager != nullptr){
+                ResourceContextCreateInfo info{};
+                info.setName(RECT_MESH_NAME)
+                    .setSourceType(SourceType::eBuiltIn)
+                    .setCategory("GUI");
+                meshID = MakeMeshContent(*meshManager, RectVertices, RectIndices, info);
+                mesh = meshManager->getMesh(*meshID);
+            }
+
+            samplerImageCount = textureManager.getMaxDescriptorSetSamplerImages(samplerImageCount);
+
+            const gpu::GPUResources& gpu = window->gpuResource;
+            const std::vector<char> shaderCode = UFoxWindow::ReadFileChar("res/shaders/test.slang.spv");
+            makeSSBO(window->gpuResource);
+            makeDescriptorSetLayout(gpu);
+            makePipelineLayout(gpu);
+            makePipeline(gpu, window->depthResource->format, *window->windowResource->swapchainResource, shaderCode);
+            makeDescriptorPool(gpu, *window->windowResource->swapchainResource);
+            makeDescriptorSets(*window, window->getImageCount());
+
+            rootElement->updateLayout(ctx.screenSize.width,ctx.screenSize.height,true);
+
+
+        }
 
         bool onPointer(const PointerEvent& e) {
             if (!rootElement) return false;
@@ -1380,7 +1410,7 @@ void flushPointerQueue() {
             descriptorSets.clear();
 
             auto sets = window.gpuResource.device->allocateDescriptorSets(allocInfo);
-            const auto imageInfo = textureManager->makeSampledImageDescriptorImageInfos();
+            const auto imageInfo = textureManager.makeSampledImageDescriptorImageInfos();
             const uint32_t descriptorCount = std::min<uint32_t>(samplerImageCount, static_cast<uint32_t>(imageInfo.size()));
 
             std::vector<vk::DescriptorImageInfo> samplerInfo;
@@ -1441,28 +1471,31 @@ void flushPointerQueue() {
             return info;
         }
 
-        void onResize(const float& width, const float& height) {
-            rootElement->updateLayout(width, height, true);
+        void onWinResize(const vk::Extent2D & size) override {
+            rootElement->updateLayout(size.width, size.height, true);
             layoutChangedFlag = true;
         }
 
-        void onGainsFocus() {
+        void onWinFocusGained() override {
             treeStructureChangedFlag = true;
         }
+
+
 
         void onTreeStructureChanged() {
             if (!treeStructureChangedFlag) return;
             updateTextureDescriptorSets();
             paletteManager->clearDynamicMap();
-            AssignGpuSlots(*rootElement, static_cast<ElementData*>(elementMemory),0,*textureManager,*paletteManager);
+            AssignGpuSlots(*rootElement, static_cast<ElementData*>(elementMemory),0,textureManager,*paletteManager);
             treeStructureChangedFlag = false;
             debug::log(debug::LogLevel::eInfo, "GUI UIDocument Remake Render Resource : Susses");
         }
 
-        void onLayoutChanged(const uint32_t&) {
+
+        void onUpdateBuffers(const uint32_t) override {
             if (!layoutChangedFlag) return;
 
-            SyncSubtree(*rootElement, *textureManager, *paletteManager);
+            SyncSubtree(*rootElement, textureManager, *paletteManager);
             layoutChangedFlag = false;
         }
 
@@ -1479,7 +1512,7 @@ void flushPointerQueue() {
         void updateTextureDescriptorSets() const {
             if (descriptorSets.empty()) return;
 
-            const std::vector<vk::DescriptorImageInfo> imageInfo = textureManager->makeSampledImageDescriptorImageInfos();
+            const std::vector<vk::DescriptorImageInfo> imageInfo = textureManager.makeSampledImageDescriptorImageInfos();
             const uint32_t descriptorCount = std::min<uint32_t>(samplerImageCount, static_cast<uint32_t>(imageInfo.size()));
 
             for (size_t i = 0; i < window->getImageCount(); i++) {
@@ -1494,25 +1527,16 @@ void flushPointerQueue() {
             }
         }
 
-        void onStart() {
-            float w,h;
-            window->windowResource->getExtent(w,h);
-            rootElement->updateLayout(w,h,true);
-        }
 
-        void onPreDraw() {
+        void onReconstructBuffers() override {
             onStyleChanged();
             onTreeStructureChanged();
             debug::log(debug::LogLevel::eInfo, "GUI UIDocument PreDraw : Susses");
         }
 
-        void drawCanvas(const vk::raii::CommandBuffer &cmb, const uint32_t& imageIndex, const windowing::WindowResource& winResource, const vk::RenderingAttachmentInfo& colorAttachment, const vk::RenderingAttachmentInfo& stencilAttachment) const {
+        void onRenderPass(const vk::raii::CommandBuffer &cmb, const uint32_t &imageIndex, const runtime::RunTimeContext &ctx, const vk::RenderingAttachmentInfo &colorAttachment, const vk::RenderingAttachmentInfo &stencilAttachment) override{
 
-
-            int height, width;
-            if (winResource.getExtent(width, height)) return;
-            const vk::Rect2D rect{{0, 0}, {static_cast<uint32_t>(width), static_cast<uint32_t>(height)}};
-
+            const vk::Rect2D rect = vk::Rect2D{{0,0}, ctx.screenSize};
             // 3. MANDATORY CORE FIX: Open your rendering channel right here!
             vk::RenderingInfo renderingInfo{};
             renderingInfo.setRenderArea(rect)
@@ -1527,7 +1551,7 @@ void flushPointerQueue() {
             // Direct pipeline state attachments
             cmb.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
 
-            cmb.setViewport(0, vk::Viewport{ 0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f });
+            cmb.setViewport(0, vk::Viewport{ 0.0f, 0.0f, static_cast<float>(rect.extent.width), static_cast<float>(rect.extent.height), 0.0f, 1.0f });
             cmb.setScissor(0, rect);
             cmb.setCullMode(vk::CullModeFlagBits::eNone);
             cmb.setFrontFace(vk::FrontFace::eClockwise);

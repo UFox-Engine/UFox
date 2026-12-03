@@ -64,13 +64,6 @@ export namespace ufox::engine {
 
   enum class EventType {
     eResize,
-    eSystemInit,
-    ePostSystemInit,
-    eStart,
-    eGainsFocus,
-    ePreDraw,
-    eUpdateBuffer,
-    eRenderPass,
     ePointer,
     eProcessInput
   };
@@ -88,15 +81,8 @@ export namespace ufox::engine {
 
   using PointerEventHandler      = bool(*)(const PointerEvent& e, void* user);   // true = consumed
   using ProcessInputEventHandler = void(*)(void* user);
-
   using ResizeEventHandler = void(*)(const float& w, const float& h, void* user);
-  using SystemInitEventHandler = void(*)(void* user);
-  using PostSystemInitEventHandler = void(*)(const float& w, const float& h, void* user);
-  using StartEventHandler = void(*)(void* user);
-  using GainsFocusEventHandler = void(*)(void* user);
-  using PreDrawEventHandler = void(*)(void* user);
-  using UpdateBufferEventHandler = void(*)(const uint32_t& currentImage, void* user);
-  using RenderPassEventHandler = void(*)(const vk::raii::CommandBuffer& cmb, const uint32_t& imageIndex, const windowing::WindowResource& winResource, const vk::RenderingAttachmentInfo& colorAttachment, const vk::RenderingAttachmentInfo& stencilAttachment, void* user );
+
 
   template<EventType Type>
   struct EventTraits;
@@ -104,41 +90,6 @@ export namespace ufox::engine {
   template<>
   struct EventTraits<EventType::eResize> {
     using Handler = ResizeEventHandler;
-  };
-
-  template<>
-  struct EventTraits<EventType::eSystemInit> {
-    using Handler = SystemInitEventHandler;
-  };
-
-  template<>
-  struct EventTraits<EventType::ePostSystemInit> {
-    using Handler = PostSystemInitEventHandler;
-  };
-
-  template<>
-  struct EventTraits<EventType::eStart> {
-    using Handler = StartEventHandler;
-  };
-
-  template<>
-  struct EventTraits<EventType::eGainsFocus> {
-    using Handler = GainsFocusEventHandler;
-  };
-
-  template<>
-  struct EventTraits<EventType::ePreDraw> {
-    using Handler = PreDrawEventHandler;
-  };
-
-  template<>
-  struct EventTraits<EventType::eUpdateBuffer> {
-    using Handler = UpdateBufferEventHandler;
-  };
-
-  template<>
-  struct EventTraits<EventType::eRenderPass> {
-    using Handler = RenderPassEventHandler;
   };
 
   template<>

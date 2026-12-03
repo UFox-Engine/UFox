@@ -26,6 +26,9 @@ export namespace ufox::geometry {
 
     constexpr glm::quat IDENTITY_QUAT{1.0f, 0.0f, 0.0f, 0.0f};
 
+    inline auto MESH_MANAGER_KEY_NAME = "Mesh-Manager";
+    auto MESH_MANAGER_KEY = KeyID{MESH_MANAGER_KEY_NAME};
+
     struct Vertex
     {
         glm::vec3 pos{0.0f};

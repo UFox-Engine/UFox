@@ -20,6 +20,8 @@ export namespace ufox::render {
   inline size_t PIXEL_BYTE_SIZE = 4;
   inline vk::Format STANDARD_COLOR_TEXTURE_FORMAT = vk::Format::eR8G8B8A8Unorm;
   inline auto TEXTURE_RESOURCE_PATH = "res/textures";
+  inline auto TEXTURE_MANAGER_KEY_NAME = "Texture-Manager";
+  auto TEXTURE_MANAGER_KEY = KeyID{TEXTURE_MANAGER_KEY_NAME};
 
   inline std::array<std::string_view, 5> TEXTURE_RESOURCE_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".tga", ".bmp"

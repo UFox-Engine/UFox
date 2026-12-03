@@ -12,6 +12,7 @@ module;
 #include <nlohmann/json.hpp>
 #include <thread>
 #include <unordered_set>
+#include <ranges>
 
 
 #ifdef USE_SDL
@@ -39,6 +40,8 @@ import ufox_mathf;
 import ufox_nanoid;
 import ufox_windowing;
 import ufox_key;
+import ufox_runtime_lib;
+import ufox_runtime_core;
 
 export namespace ufox::action {
 
@@ -296,6 +299,22 @@ export namespace ufox::engine {
     std::optional<gpu::DepthImageResource>                depthResource{};
     std::optional<action::ActionEventManager>             actionEventManager{};
 
+    std::unordered_map<const KeyID, runtime::EventSystemBase*, KeyIDHash, KeyIDEq>  systemBaseContainer{};
+
+    bool addSystem(const KeyID& id, runtime::EventSystemBase* system) {
+      if (systemBaseContainer.contains(id)) return false;
+      systemBaseContainer.emplace(id, system);
+      return true;
+    }
+    bool removeSystem(const KeyID& id) {
+      if (!systemBaseContainer.contains(id)) return false;
+      systemBaseContainer.erase(id);
+      return true;
+    }
+
+    runtime::EventSystemBase* getSystem(const KeyID& id) {
+      return systemBaseContainer.contains(id) ? systemBaseContainer.at(id) : nullptr;
+    }
 
     [[nodiscard]] constexpr bool isRunning() const { return running; }
 
@@ -309,27 +328,6 @@ export namespace ufox::engine {
       case EventType::eResize:
         resizeEventHandlers.remove(user);
         break;
-      case EventType::eSystemInit:
-        systemInitEvents.remove(user);
-        break;
-      case EventType::ePostSystemInit:
-        postSystemInitEvents.remove(user);
-        break;
-      case EventType::eStart:
-        startEvents.remove(user);
-        break;
-      case EventType::eGainsFocus:
-        gainsFocusEvents.remove(user);
-        break;
-      case EventType::ePreDraw:
-        preDrawEvents.remove(user);
-        break;
-      case EventType::eUpdateBuffer:
-        updateBufferEvents.remove(user);
-        break;
-      case EventType::eRenderPass:
-        renderPassEvents.remove(user);
-        break;
       case EventType::ePointer:
         pointerEvents.remove(user);
         break;
@@ -342,13 +340,6 @@ export namespace ufox::engine {
     template<EventType Type>
 auto& getEventList() {
       if constexpr (Type == EventType::eResize)               { return resizeEventHandlers; }
-      else if constexpr (Type == EventType::eSystemInit)      { return systemInitEvents; }
-      else if constexpr (Type == EventType::ePostSystemInit)  { return postSystemInitEvents; }
-      else if constexpr (Type == EventType::eStart)           { return startEvents; }
-      else if constexpr (Type == EventType::eGainsFocus)      { return gainsFocusEvents; }
-      else if constexpr (Type == EventType::ePreDraw)         { return preDrawEvents; }
-      else if constexpr (Type == EventType::eUpdateBuffer)    { return updateBufferEvents; }
-      else if constexpr (Type == EventType::eRenderPass)      { return renderPassEvents; }
       else if constexpr (Type == EventType::ePointer)         { return pointerEvents; }
       else if constexpr (Type == EventType::eProcessInput)    { return processInputEvents; }
       else { static_assert(Type != Type, "getEventList: unhandled EventType"); }
@@ -456,14 +447,7 @@ auto& getEventList() {
     }
 
   private:
-    EventList<SystemInitEventHandler>                             systemInitEvents{};
-    EventList<PostSystemInitEventHandler>                         postSystemInitEvents{};
     EventList<ResizeEventHandler>                                 resizeEventHandlers{};
-    EventList<StartEventHandler>                                  startEvents{};
-    EventList<GainsFocusEventHandler>                             gainsFocusEvents{};
-    EventList<PreDrawEventHandler>                                preDrawEvents{};
-    EventList<UpdateBufferEventHandler>                           updateBufferEvents{};
-    EventList<RenderPassEventHandler>                             renderPassEvents{};
     EventList<PointerEventHandler>                                pointerEvents{};
     EventList<ProcessInputEventHandler>                           processInputEvents{};
 
@@ -490,48 +474,74 @@ auto& getEventList() {
     }
 
     void executeSystemInit() const {
-      if (systemInitEvents.empty()) return;
-      systemInitEvents.execute();
+      if (!systemBaseContainer.empty()) {
+        for (auto system : systemBaseContainer | std::views::values) {
+          system->executeAppStarted();
+        }
+      }
+
     }
 
     void executePostSystemInit(const float& width, const float& height) {
       initGPUBufferResource();
-      if (postSystemInitEvents.empty()) return;
-      postSystemInitEvents.execute(width, height);
     }
 
     void executeStart() {
       if (startFrameExecuted) return;
-      if (!startEvents.empty())
-        startEvents.execute();
+
+      if (!systemBaseContainer.empty()) {
+        for (auto system : systemBaseContainer | std::views::values) {
+          system->executeStart();
+        }
+      }
+
+
+
+
+
       startFrameExecuted = true;
     }
 
     void executeGainsFocus() const {
-      if (gainsFocusEvents.empty()) return;
-      gainsFocusEvents.execute();
+      if (!systemBaseContainer.empty()) {
+        for (auto system : systemBaseContainer | std::views::values) {
+          system->executeWinFocusGained();
+        }
+      }
     }
 
     void executeResize(const float& width, const float& height) {
-      if (resizeEventHandlers.empty()) return;
-      resizeEventHandlers.execute(width, height);
+      if (!resizeEventHandlers.empty()) {
+        resizeEventHandlers.execute(width, height);
+      }
+
+      if (!systemBaseContainer.empty()) {
+        for (auto system : systemBaseContainer | std::views::values) {
+          system->executeWinResize(vk::Extent2D{static_cast<uint32_t>(width), static_cast<uint32_t>(height)});
+        }
+      }
     }
 
     void executePreDraw() {
-      if (preDrawEvents.empty() || !enabledPreDraw) return;
+      if (!enabledPreDraw) return;
       gpuResource.device->waitIdle();
-      preDrawEvents.execute();
+
+      if (!systemBaseContainer.empty()) {
+        for (auto system : systemBaseContainer | std::views::values) {
+          system->executeReconstructBuffers();
+        }
+      }
+
       enabledPreDraw = false;
     }
 
-    void executeUpdateBuffer(const uint32_t& imageIndex) const {
-      if (updateBufferEvents.empty()) return;
-      updateBufferEvents.execute(imageIndex);
-    }
 
     void executeRenderPass(const vk::raii::CommandBuffer& cmb, const uint32_t& imageIndex, const vk::RenderingAttachmentInfo& colorAttachment, const vk::RenderingAttachmentInfo& depthAttachment) {
-      if (renderPassEvents.empty()) return;
-      renderPassEvents.execute(cmb, imageIndex, *windowResource, colorAttachment, depthAttachment);
+      if (!systemBaseContainer.empty()) {
+        for (auto system : systemBaseContainer | std::views::values) {
+          system->executeRenderPass(cmb, imageIndex, colorAttachment, depthAttachment);
+        }
+      }
     }
 
     void dispatchPointer(const PointerEvent& e) const { pointerEvents.executeUntilHandled(e); }
@@ -620,7 +630,11 @@ auto& getEventList() {
         throw std::runtime_error("Failed to acquire swapchain image");
       }
 
-      executeUpdateBuffer(imageIndex);
+      if (!systemBaseContainer.empty()) {
+        for (auto system : systemBaseContainer | std::views::values) {
+          system->executeUpdateBuffers(imageIndex);
+        }
+      }
 
       const vk::raii::CommandBuffer& cmb = frameResource->getCurrentCommandBuffer();
       cmb.reset();
@@ -966,11 +980,11 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
   void WriteResourceContextMetaData(const ResourceContext& context);
   void RemoveMissingSourceMetaData(const std::filesystem::path& metaPath,const nlohmann::json& ctx,ResourceManagerBase* manager);
 
-  class ResourceManagerBase {
+  class ResourceManagerBase : public runtime::EventSystemBase {
     public:
-    virtual ~ResourceManagerBase() = default;
-    explicit ResourceManagerBase(UFoxWindow& _window, const std::string_view& _directory,
-                                 const std::span<const std::string_view> &extension) : window(&_window), directory(_directory), sourceExtensions(extension) {
+    ~ResourceManagerBase() override = default;
+    explicit ResourceManagerBase(const std::string_view id_, const runtime::ApplicationDataBase& appData_, const std::string_view& _directory,const std::span<const std::string_view> &extension) :
+    EventSystemBase(id_,appData_),directory(_directory), sourceExtensions(extension) {
 
 
         EnsureDirectoryExists(directory);
@@ -980,11 +994,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
     }
 
-    virtual void onSystemInit() = 0;
-    virtual void onPostSystemInit(const float& width, const float& height) = 0;
     virtual void onMakeResource(ResourceContextCreateInfo& info) = 0;
-    virtual void onGainsFocus() = 0;
-    virtual void onPreDraw() = 0;
 
     [[nodiscard]] ResourceContext* getResourceContext(const KeyID& id) noexcept {
       const auto it = container.find(id);
@@ -1021,7 +1031,6 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
     }
 
     protected:
-      UFoxWindow* window = nullptr;
       const std::filesystem::path directory{};
       std::span<const std::string_view> sourceExtensions{};
 

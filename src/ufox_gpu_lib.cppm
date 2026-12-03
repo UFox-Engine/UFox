@@ -64,6 +64,20 @@ namespace ufox::gpu {
     uint32_t                                    presentFamily{0};
   };
 
+  export struct UFOX_ENGINE_EXPORT RenderDeviceResource {
+    std::optional<vk::raii::Context>            context{};
+    std::optional<vk::raii::Instance>           instance{};
+    std::optional<vk::raii::PhysicalDevice>     physicalDevice{};
+    std::optional<vk::raii::Device>             device{};
+  };
+
+  export struct UFOX_ENGINE_EXPORT RenderLoopResource {
+    std::optional<QueueFamilyIndices>           queueFamilyIndices{};
+    std::optional<vk::raii::CommandPool>        commandPool{};
+    std::optional<vk::raii::Queue>              graphicsQueue{};
+    std::optional<vk::raii::Queue>              presentQueue{};
+  };
+
   export struct UFOX_ENGINE_EXPORT GPUResources {
     std::optional<vk::raii::Context>            context{};
     std::optional<vk::raii::Instance>           instance{};
@@ -75,6 +89,8 @@ namespace ufox::gpu {
     std::optional<vk::raii::Queue>              presentQueue{};
     uint32_t                                    maxStorageBufferRange{};
   };
+
+
 
   export struct UFOX_ENGINE_EXPORT FrameResource {
     static constexpr int                        MAX_FRAMES_IN_FLIGHT = 2;

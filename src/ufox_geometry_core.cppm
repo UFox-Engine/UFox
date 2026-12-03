@@ -3,6 +3,7 @@ module;
 #include <unordered_map>
 #include <vulkan/vulkan_raii.hpp>
 
+
 #ifdef USE_SDL
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -32,6 +33,9 @@ import ufox_gpu_lib;
 import ufox_gpu_core;
 import ufox_nanoid;
 import ufox_key;
+import ufox_runtime_lib;
+import ufox_runtime_core;
+
 using namespace ufox::engine;
 
 export namespace ufox::geometry {
@@ -390,17 +394,14 @@ export namespace ufox::geometry {
         gpu::MakeAndCopyBuffer(gpu, mesh.indices, vk::BufferUsageFlagBits::eIndexBuffer, mesh.indexBuffer);
     }
 
-    class MeshManager final : ResourceManagerBase {
+
+
+    class MeshManager final : public ResourceManagerBase {
     public:
-        explicit MeshManager(UFoxWindow& _window) :
-        ResourceManagerBase(_window, MESH_RESOURCE_PATH, MESH_RESOURCE_EXTENSION) {
-            window->registerCallbackEvent<EventType::eSystemInit>([](void* user){static_cast<MeshManager*>(user)->onSystemInit(); }, this);
-            window->registerCallbackEvent<EventType::eGainsFocus>([](void* user){static_cast<MeshManager*>(user)->onGainsFocus(); }, this);
-        }
+        explicit MeshManager(const runtime::ApplicationDataBase& appData_) :
+        ResourceManagerBase(MESH_MANAGER_KEY_NAME, appData_, MESH_RESOURCE_PATH, MESH_RESOURCE_EXTENSION) {}
 
         ~MeshManager() override {
-            window->unregisterCallbackEvent(EventType::eSystemInit,this);
-            window->unregisterCallbackEvent(EventType::eGainsFocus,this);
             clearAllGpuResources(*this);
         }
 
@@ -413,19 +414,6 @@ export namespace ufox::geometry {
             }
         }
 
-        void onSystemInit() override {
-            ReadResourceContextMetaData(directory, sourceExtensions, this);
-            builtInResources = MakeBuiltInMeshResources(*this);
-            debug::log(debug::LogLevel::eInfo, "MeshManager: init: success");
-        }
-
-        void onPostSystemInit(const float &width, const float &height) override{}
-
-        void onGainsFocus() override {
-            refreshResource();
-        }
-
-        void onPreDraw() override {}
 
         const KeyID* makeMesh(const std::span<Vertex>& vertices, const std::span<uint16_t>& indices, const ResourceContextCreateInfo& info) {
             KeyID id = ResolveResourceID(info);
@@ -434,8 +422,8 @@ export namespace ufox::geometry {
             std::unique_ptr<ResourceBase> res = std::make_unique<Mesh>(info.name, vertices, indices, id);
             auto* mesh = dynamic_cast<Mesh*>(res.get());
 
-            MakeVertexBuffer(window->gpuResource, *mesh);
-            MakeIndexBuffer(window->gpuResource, *mesh);
+            MakeVertexBuffer(*appData.gpu, *mesh);
+            MakeIndexBuffer(*appData.gpu, *mesh);
             return bindResourceToContext(res, info);
         }
 
@@ -446,6 +434,17 @@ export namespace ufox::geometry {
 
             auto* mesh = dynamic_cast<Mesh*>(ctx->dataPtr.get());
             return mesh;
+        }
+
+    private:
+        void onAppStarted() override {
+            ReadResourceContextMetaData(directory, sourceExtensions, this);
+            builtInResources = MakeBuiltInMeshResources(*this);
+            debug::log(debug::LogLevel::eInfo, "MeshManager: init: success");
+        }
+
+        void onWinFocusGained() override {
+            refreshResource();
         }
     };
 
@@ -586,8 +585,7 @@ export namespace ufox::geometry::discadelta {
             id = _id.isValid() ? _id : KeyID{nanoid::generate(12)};
         }
 
-        DiscadeltaRectLayoutBase()
-            : id(nanoid::generate(12)) {}
+        DiscadeltaRectLayoutBase(): id(nanoid::generate(12)){}
 
         // ── Tree mutation ─────────────────────────────────────────
 

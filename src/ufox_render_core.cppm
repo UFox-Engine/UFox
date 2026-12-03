@@ -25,6 +25,8 @@ import ufox_gpu_lib;
 import ufox_gpu_core;
 import ufox_render_lib;
 import ufox_key;
+import ufox_runtime_lib;
+import ufox_runtime_core;
 
 using namespace ufox::engine;
 
@@ -174,21 +176,14 @@ export namespace ufox::render {
         return descriptor;
     }
 
+
+
     class TextureManager final : public ResourceManagerBase {
     public:
-        explicit TextureManager(UFoxWindow& _window)
-            : ResourceManagerBase(_window, TEXTURE_RESOURCE_PATH, TEXTURE_RESOURCE_EXTENSIONS) {
-            window->registerCallbackEvent<EventType::eSystemInit>([](void* user){static_cast<TextureManager*>(user)->onSystemInit();}, this);
-            window->registerCallbackEvent<EventType::ePostSystemInit>([](const float& w, const float& h, void* user){static_cast<TextureManager*>(user)->onPostSystemInit(w,h);}, this);
-            window->registerCallbackEvent<EventType::eGainsFocus>([](void* user){static_cast<TextureManager*>(user)->onGainsFocus(); }, this);
-            window->registerCallbackEvent<EventType::ePreDraw>([](void* user) {static_cast<TextureManager*>(user)->onPreDraw();}, this);
-        }
+        explicit TextureManager(const runtime::ApplicationDataBase& appData_)
+            : ResourceManagerBase(TEXTURE_MANAGER_KEY_NAME, appData_, TEXTURE_RESOURCE_PATH, TEXTURE_RESOURCE_EXTENSIONS) {}
 
         ~TextureManager() override {
-            window->unregisterCallbackEvent(EventType::eSystemInit,this);
-            window->unregisterCallbackEvent(EventType::ePostSystemInit,this);
-            window->unregisterCallbackEvent(EventType::eGainsFocus,this);
-            window->unregisterCallbackEvent(EventType::ePreDraw,this);
             clearAllGpuResources(*this);
         }
 
@@ -197,44 +192,6 @@ export namespace ufox::render {
             if (LoadPixelsFromFile(info.sourcePath, bindInfo)) {
                 MakeTextureContent(*this, bindInfo, info);
             }
-        }
-
-        void onSystemInit() override {
-            ReadResourceContextMetaData(directory, sourceExtensions, this);
-            const auto limit = window->gpuResource.physicalDevice->getProperties().limits;
-            maxDescriptorSetSamplerImages = limit.maxDescriptorSetSampledImages;
-            builtInResources = MakeTextureBuiltInResources(*this);
-            debug::log(debug::LogLevel::eInfo, "TextureManager: init: success");
-        }
-
-        void onPostSystemInit(const float &width, const float &height) override{
-            makeTextureMap(textureMap, defaultMapIndex);
-        }
-
-        void onGainsFocus() override {
-            enablePreDrawRefresh = true;
-        }
-
-        void onPreDraw() override {
-            if (!enablePreDrawRefresh) return;
-
-            refreshResource();
-
-            for (auto &ctx : container | std::views::values) {
-                auto& file = ctx.sourcePath;
-                std::string lastWriteTimeStr;
-                GetFileWriteTime(file, lastWriteTimeStr);
-
-                if (lastWriteTimeStr != ctx.lastWriteTime) {
-                    ResourceContextCreateInfo info{};
-                    MakeResourceContextCreateInfo(ctx, info, lastWriteTimeStr);
-                    onMakeResource(info);
-                }
-            }
-
-            makeTextureMap(textureMap, defaultMapIndex);
-
-            enablePreDrawRefresh = false;
         }
 
         [[nodiscard]] uint32_t getMaxDescriptorSetSamplerImages(const uint32_t& request) const noexcept {
@@ -248,9 +205,9 @@ export namespace ufox::render {
 
             std::unique_ptr<ResourceBase> res = std::make_unique<Texture>(info.name, pixels, extent, id);
             const auto texture = dynamic_cast<Texture*>(res.get());
-            MakeTexture2D(window->gpuResource, *texture, vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,vk::MemoryPropertyFlagBits::eDeviceLocal);
-            MakeTexture2DImageView(window->gpuResource, *texture);
-            gpu::MakeSampler(window->gpuResource, texture->sampler);
+            MakeTexture2D(*appData.gpu, *texture, vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,vk::MemoryPropertyFlagBits::eDeviceLocal);
+            MakeTexture2DImageView(*appData.gpu, *texture);
+            gpu::MakeSampler(*appData.gpu, texture->sampler);
             return bindResourceToContext(res, info);
         }
 
@@ -343,9 +300,47 @@ export namespace ufox::render {
 
     private:
         uint32_t                                                    maxDescriptorSetSamplerImages{1};
-        std::map<const KeyID, const uint32_t>                  textureMap{};
+        std::map<const KeyID, const uint32_t>                       textureMap{};
         uint32_t                                                    defaultMapIndex{0};
         bool                                                        enablePreDrawRefresh{true};
+
+        void onAppStarted() override {
+            ReadResourceContextMetaData(directory, sourceExtensions, this);
+            const auto limit = appData.gpu->physicalDevice->getProperties().limits;
+            maxDescriptorSetSamplerImages = limit.maxDescriptorSetSampledImages;
+            builtInResources = MakeTextureBuiltInResources(*this);
+            debug::log(debug::LogLevel::eInfo, "TextureManager: init: success");
+        }
+
+        void onStart(const runtime::RunTimeContext &ctx) override {
+            makeTextureMap(textureMap, defaultMapIndex);
+        }
+
+        void onWinFocusGained() override {
+            enablePreDrawRefresh = true;
+        }
+
+        void onReconstructBuffers() override {
+            if (!enablePreDrawRefresh) return;
+
+            refreshResource();
+
+            for (auto &ctx : container | std::views::values) {
+                auto& file = ctx.sourcePath;
+                std::string lastWriteTimeStr;
+                GetFileWriteTime(file, lastWriteTimeStr);
+
+                if (lastWriteTimeStr != ctx.lastWriteTime) {
+                    ResourceContextCreateInfo info{};
+                    MakeResourceContextCreateInfo(ctx, info, lastWriteTimeStr);
+                    onMakeResource(info);
+                }
+            }
+
+            makeTextureMap(textureMap, defaultMapIndex);
+
+            enablePreDrawRefresh = false;
+        }
     };
 
     const KeyID* MakeTextureContent(TextureManager& manager, TextureDataBindInfo& bindInfo, const ResourceContextCreateInfo& info) {

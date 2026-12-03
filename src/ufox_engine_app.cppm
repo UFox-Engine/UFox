@@ -3,14 +3,12 @@
 //
 module;
 
-
-#include <glm/glm.hpp>
-#include <iostream>
 #include <memory>
 #include <vulkan/vulkan_raii.hpp>
 
 export module ufox_engine_app;
 
+import glm;
 import ufox_engine_lib;
 import ufox_engine_core;
 import ufox_gui_lib;
@@ -29,103 +27,15 @@ import ufox_runtime_core;
 
 export namespace ufox {
 
-inline std::string ENGINE_VERSION = "0.0.1";
-inline std::string ENGINE_NAME = "UFox";
+inline const auto UFOX_ENGINE_ID      = KeyID{"UFox"};
+inline const auto UFOX_ENGINE_VERSION = KeyID{"0.1.0"};
+
+
 
     class UFoxEngineApp {
+
     public:
         explicit UFoxEngineApp() {}
-
-        void appStart() {
-            const vk::Extent2D winSize{800,800};
-            runtime::MakeApplicationData(appDataBase, ENGINE_NAME,ENGINE_VERSION, winSize);
-            engine::CreateUFoxWindow(window, ENGINE_NAME + " " + ENGINE_VERSION, winSize.width, winSize.width);
-            // create only what the test needs
-            meshManager.emplace(*window);
-            textureManager.emplace(*window);
-            glyphManager.emplace(*window, *textureManager);
-            document.emplace(*window, *meshManager, *glyphManager, &*textureManager);
-
-            // eStart
-            window->registerCallbackEvent<engine::EventType::eStart>(
-                [](void*) { std::cout << "STARTED" << std::endl; }, nullptr);
-
-            // eResize → update camera aspect
-            window->registerCallbackEvent<engine::EventType::eResize>(
-                [](const float& w, const float& h, void* user) {
-                    auto* camera = static_cast<engine::Camera*>(user);
-                    engine::CalculateAspectRatio(w, h, camera->aspectRatio);
-                }, &mainCamera);
-
-            // ePostSystemInit → build test UI
-            window->registerCallbackEvent<engine::EventType::ePostSystemInit>(
-                [](const float& w, const float& h, void* user) {
-                    auto* doc = static_cast<gui::UIDocument*>(user);
-                    if (!doc || !doc->rootElement) return;
-
-                    auto* v11 = doc->rootElement->createChild<gui::VisualElement>(
-                        KeyID{"v11"}, "v11");
-
-                    v11->style.backgroundColor = glm::vec4{1.0f, 1.0f, 1.0f, 1.0f};
-                    v11->style.flexCompress    = 1.0f;
-                    v11->style.flexExpand      = 1.0f;
-                    v11->style.maxWidth        = geometry::discadelta::Length{
-                        geometry::discadelta::LengthMode::eFlat, 150};
-                    v11->style.alignSelf       = geometry::discadelta::AlignMode::eStretch;
-                    v11->style.marginLeft = v11->style.marginRight =
-                        v11->style.marginTop = v11->style.marginBottom = 0;
-
-                    v11->style.borderBottomColor = {0.0f, 0.0f, 1.0f, 1.0f};
-                    v11->style.borderBottomWidth = 0;
-                    v11->style.borderBottomLeftRadius  = 25;
-                    v11->style.borderBottomRightRadius = 17;
-
-                    v11->style.borderTopColor = {1.0f, 0.0f, 0.0f, 1.0f};
-                    v11->style.borderTopWidth = 0;
-                    v11->style.borderTopLeftRadius  = 25;
-                    v11->style.borderTopRightRadius = 20;
-
-                    v11->style.borderLeftColor  = {1.0f, 0.0f, 1.0f, 1.0f};
-                    v11->style.borderLeftWidth  = 0;
-                    v11->style.borderRightColor = {1.0f, 1.0f, 0.0f, 1.0f};
-                    v11->style.borderRightWidth = 0;
-
-                    v11->registerCallbackEvent<gui::ElementEventType::PointerEnter>(
-                        [](gui::ElementPointerEvent&, void* user) {
-                            auto* el = static_cast<gui::VisualElement*>(user);
-                            el->style.backgroundColor = {1, 0, 0, 1};
-                            el->markStyleChanged();
-                        }, v11);
-
-                    v11->registerCallbackEvent<gui::ElementEventType::PointerLeave>(
-                        [](gui::ElementPointerEvent&, void* user) {
-                            auto* el = static_cast<gui::VisualElement*>(user);
-                            el->style.backgroundColor = {1, 1, 1, 1};
-                            el->markStyleChanged();
-                        }, v11);
-
-                    v11->updateMetrics();
-
-                    auto* title = doc->rootElement->createChild<gui::Label>(
-                        KeyID{"title"}, "title", "cvcvcvcvc", 24.0f);
-                    title->setColor({1, 1, 1, 1});
-
-                    auto v3 = std::make_unique<gui::VisualElement>("v3");
-                    doc->rootElement->add(std::move(v3));
-                }, &document);
-        }
-
-        void appRun() {
-            window->run();
-        }
-
-        void appClose() {
-            if (document) {
-                window->unregisterCallbackEvent(engine::EventType::eResize, &mainCamera);
-                window->unregisterCallbackEvent(engine::EventType::ePostSystemInit, &*document);
-            }
-            // optionals destroy themselves in reverse order
-        }
 
         void execution() {
             appStart();
@@ -134,13 +44,43 @@ inline std::string ENGINE_NAME = "UFox";
         }
 
     private:
-        std::unique_ptr<runtime::ApplicationDataBase> appDataBase{};
-        std::unique_ptr<engine::UFoxWindow>                  window{};
-        std::optional<geometry::MeshManager>         meshManager{};
-        std::optional<render::TextureManager>        textureManager{};
-        std::optional<font::GlyphManager>            glyphManager{};
-        std::optional<gui::UIDocument>               document{};
-        engine::Camera                                       mainCamera{};   // cheap, can stay always present
+        std::unique_ptr<runtime::ApplicationDataBase>           appDataBase{};
+        std::unique_ptr<engine::UFoxWindow>                     window{};
+        std::optional<geometry::MeshManager>                    meshManager{};
+        std::optional<render::TextureManager>                   textureManager{};
+        std::optional<font::GlyphManager>                       glyphManager{};
+        std::optional<gui::UIDocument>                          document{};
+
+        void appStart() {
+            const vk::Extent2D winSize{800,800};
+            runtime::MakeApplicationData(appDataBase, UFOX_ENGINE_ID.data,UFOX_ENGINE_VERSION.data, winSize);
+            engine::CreateUFoxWindow(window, UFOX_ENGINE_ID.data + " " + UFOX_ENGINE_VERSION.data, winSize.width, winSize.width);
+            runtime::SetApplicationDataGPUResource(appDataBase, window->gpuResource);
+            // create only what the test needs
+            meshManager.emplace(*appDataBase);
+            window->addSystem(KeyID{geometry::MESH_MANAGER_KEY_NAME}, &*meshManager);
+            textureManager.emplace(*appDataBase);
+            window->addSystem(KeyID{render::TEXTURE_MANAGER_KEY_NAME}, &*textureManager);
+            glyphManager.emplace(*appDataBase, *textureManager);
+            window->addSystem(KeyID{font::GLYPH_MANAGER_KEY_NAME}, &*glyphManager);
+            document.emplace(*window, *appDataBase, *meshManager, *glyphManager, *textureManager);
+
+
+
+
+
+        }
+
+        void appRun() {
+            window->run();
+        }
+
+        void appClose() {
+
+            window->removeSystem(geometry::MESH_MANAGER_KEY);
+            window->removeSystem(render::TEXTURE_MANAGER_KEY);
+            window->removeSystem(font::GLYPH_MANAGER_KEY);
+        }
     };
 
     void CreateUFoxEngine(std::unique_ptr<UFoxEngineApp>& app) {

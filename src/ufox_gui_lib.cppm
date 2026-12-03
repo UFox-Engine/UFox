@@ -12,6 +12,7 @@ import ufox_lib;
 import ufox_geometry_lib;
 import ufox_gpu_lib;
 import ufox_font_lib;
+import ufox_key;
 
 using namespace ufox::geometry;
 
@@ -32,6 +33,8 @@ export namespace ufox::gui {
   };
 
   constexpr auto RECT_MESH_NAME = "gui_rect_mesh";
+  KeyID TESTER_TEXTURE_ID{"grok-image-b9472c20-0cfc-4f3d-b558-d5c3066aa081.jpg"};
+  KeyID UI_DOCUMENT_KEY_NAME{"UI-Document"};
 
   struct StorageBufferIndices {
     uint32_t bgImageIndex{0};
