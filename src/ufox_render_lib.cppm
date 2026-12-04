@@ -1,11 +1,6 @@
 module;
 
-#include "msdf-atlas-gen/AtlasGenerator.h"
-#include "msdf-atlas-gen/Charset.h"
-
-#include <glm/glm.hpp>
 #include <optional>
-#include <set>
 #include <vector>
 #include <vulkan/vulkan_raii.hpp>
 

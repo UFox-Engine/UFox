@@ -6,7 +6,6 @@ module;
 #include <string>
 #include <memory>
 #include <SDL3/SDL.h>
-#include <ufox_engine_export.h>
 #include <vulkan/vulkan_raii.hpp>
 
 export module ufox_runtime_lib;
@@ -18,7 +17,7 @@ export namespace ufox::runtime {
 
 struct ApplicationDataBase;
 
-struct UFOX_ENGINE_EXPORT RunTimeContext {
+struct RunTimeContext {
   bool                  isRunning{};
   bool                  isRendering{};
   bool                  isStarted{};
@@ -40,7 +39,7 @@ struct UFOX_ENGINE_EXPORT RunTimeContext {
   }
 };
 
-struct UFOX_ENGINE_EXPORT ApplicationDataBase {
+struct ApplicationDataBase {
   explicit ApplicationDataBase(const std::string_view engineTitle,const std::string_view engineVersion) : engineTitleID(engineTitle), engineVersionID(engineVersion) {}
   virtual ~ApplicationDataBase()=default;
 
@@ -51,7 +50,7 @@ struct UFOX_ENGINE_EXPORT ApplicationDataBase {
   gpu::GPUResources*                                                gpu{nullptr};
 };
 
-struct UFOX_ENGINE_EXPORT EventSystemBase {
+struct EventSystemBase {
 
     explicit EventSystemBase(const std::string_view id_, const ApplicationDataBase& appData_ ) : appData(appData_), id(id_) {}
 

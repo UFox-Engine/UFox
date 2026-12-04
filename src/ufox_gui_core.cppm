@@ -18,7 +18,7 @@ module;
 
 export module ufox_gui_core;
 
-import ufox_lib;
+import ufox_debug;
 import ufox_engine_lib;
 import ufox_engine_core;
 import ufox_gpu_lib;
@@ -808,7 +808,7 @@ export namespace ufox::gui {
             if (root == nullptr || root->document == nullptr) return;     // not attached yet
             font_ = GetGlyph(*root->document, style);
             if (font_ == nullptr)
-                debug::log(debug::LogLevel::eError, "Font not found - {}", style.fontFamily);
+                print::log(print::LogLevel::eError, "Font not found - {}", style.fontFamily);
         }
 
         void rebuild() {
@@ -1105,8 +1105,8 @@ export namespace ufox::gui {
             rootElement->style.flexExpand =1.0f;
             rootElement->style.alignItems = discadelta::AlignMode::eStart;
 
-            debug::log(debug::LogLevel::eInfo, "GUI UIDocument Init : Susses");
-            debug::log(debug::LogLevel::eWarning, "125");
+            print::log(print::LogLevel::eInfo, "GUI UIDocument Init : Susses");
+            print::log(print::LogLevel::eWarning, "125");
         }
 
         void onStart(const runtime::RunTimeContext & ctx) override{
@@ -1488,7 +1488,7 @@ void flushPointerQueue() {
             paletteManager->clearDynamicMap();
             AssignGpuSlots(*rootElement, static_cast<ElementData*>(elementMemory),0,textureManager,*paletteManager);
             treeStructureChangedFlag = false;
-            debug::log(debug::LogLevel::eInfo, "GUI UIDocument Remake Render Resource : Susses");
+            print::log(print::LogLevel::eInfo, "GUI UIDocument Remake Render Resource : Susses");
         }
 
 
@@ -1531,7 +1531,7 @@ void flushPointerQueue() {
         void onReconstructBuffers() override {
             onStyleChanged();
             onTreeStructureChanged();
-            debug::log(debug::LogLevel::eInfo, "GUI UIDocument PreDraw : Susses");
+            print::log(print::LogLevel::eInfo, "GUI UIDocument PreDraw : Susses");
         }
 
         void onRenderPass(const vk::raii::CommandBuffer &cmb, const uint32_t &imageIndex, const runtime::RunTimeContext &ctx, const vk::RenderingAttachmentInfo &colorAttachment, const vk::RenderingAttachmentInfo &stencilAttachment) override{

@@ -14,10 +14,9 @@ module;
 #include <vulkan/vulkan_raii.hpp>
 #include <glm/glm.hpp>
 
-
 export module ufox_render_core;
 
-import ufox_lib;
+import ufox_debug;
 import ufox_engine_lib;
 import ufox_engine_core;
 import ufox_nanoid;
@@ -100,7 +99,7 @@ export namespace ufox::render {
             IMG_Load(assetPath.c_str()), SDL_DestroySurface
         };
         if (!loadedSurface) {
-            debug::log(debug::LogLevel::eError, "Failed to load texture: {}", SDL_GetError());
+            print::log(print::LogLevel::eError, "Failed to load texture: {}", SDL_GetError());
             return false;
         }
 
@@ -108,7 +107,7 @@ export namespace ufox::render {
             SDL_ConvertSurface(loadedSurface.get(), SDL_PIXELFORMAT_ABGR8888), SDL_DestroySurface
         };
         if (!convertedSurface) {
-            debug::log(debug::LogLevel::eError, "Failed to convert texture: {}", SDL_GetError());
+            print::log(print::LogLevel::eError, "Failed to convert texture: {}", SDL_GetError());
             return false;
         }
 
@@ -309,7 +308,7 @@ export namespace ufox::render {
             const auto limit = appData.gpu->physicalDevice->getProperties().limits;
             maxDescriptorSetSamplerImages = limit.maxDescriptorSetSampledImages;
             builtInResources = MakeTextureBuiltInResources(*this);
-            debug::log(debug::LogLevel::eInfo, "TextureManager: init: success");
+            print::log(print::LogLevel::eInfo, "TextureManager: init: success");
         }
 
         void onStart(const runtime::RunTimeContext &ctx) override {

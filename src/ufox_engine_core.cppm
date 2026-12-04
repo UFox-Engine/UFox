@@ -32,7 +32,7 @@ module;
 
 export module ufox_engine_core;
 
-import ufox_lib;
+import ufox_debug;
 import ufox_gpu_lib;
 import ufox_gpu_core;
 import ufox_engine_lib;
@@ -350,7 +350,7 @@ auto& getEventList() {
       std::ifstream file(filename, std::ios::ate | std::ios::binary);
 
       if (!file.is_open()) {
-        debug::log(debug::LogLevel::eError, "Failed to open file: " + filename);
+        print::log(print::LogLevel::eError, "Failed to open file: " + filename);
         return {};
       }
 
@@ -361,7 +361,7 @@ auto& getEventList() {
       file.read(reinterpret_cast<char*>(buffer.data()), static_cast<std::streamsize>(size));
 
       if (!file) {
-        debug::log(debug::LogLevel::eError, "Failed to read file: " + filename);
+        print::log(print::LogLevel::eError, "Failed to read file: " + filename);
         return {};
       }
 
@@ -622,7 +622,7 @@ auto& getEventList() {
       windowResource->swapchainResource->currentImageIndex = imageIndex;
       gpuResource.device->resetFences(*frameResource->getCurrentDrawFence());
       if (result == vk::Result::eErrorOutOfDateKHR) {
-        debug::log(debug::LogLevel::eInfo, "Recreating swapchain due to acquireNextImage failure");
+        print::log(print::LogLevel::eInfo, "Recreating swapchain due to acquireNextImage failure");
         recreateSwapchain();
         return;
       }
@@ -707,7 +707,7 @@ auto& getEventList() {
           executeGainsFocus();
           requestPreDraw();
 
-          debug::log(debug::LogLevel::eInfo, "Window gains focus");
+          print::log(print::LogLevel::eInfo, "Window gains focus");
 
           break;
         }
@@ -802,7 +802,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
       }
     }
     catch (...) {
-      debug::log(debug::LogLevel::eWarning, "WriteResourceContextMeta : Failed to get source file last write time");
+      print::log(print::LogLevel::eWarning, "WriteResourceContextMeta : Failed to get source file last write time");
     }
   }
 
@@ -819,7 +819,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
   constexpr void EnsureDirectoryExists(const std::filesystem::path& dirPath) noexcept{
     if (dirPath.empty()) {
-      debug::log(debug::LogLevel::eWarning,
+      print::log(print::LogLevel::eWarning,
                  "EnsureDirectoryExists ({}) : empty path",
                  dirPath.string());
       return;
@@ -827,30 +827,30 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
     try {
       if (std::filesystem::create_directories(dirPath)) {
-        debug::log(debug::LogLevel::eInfo,
+        print::log(print::LogLevel::eInfo,
                    "EnsureDirectoryExists ({}) : created",
                    dirPath.string());
         return;
       }
 
       if (std::filesystem::is_directory(dirPath)) {
-        debug::log(debug::LogLevel::eInfo,
+        print::log(print::LogLevel::eInfo,
                    "EnsureDirectoryExists ({}) : already exists",
                    dirPath.string());
         return;
       }
 
-      debug::log(debug::LogLevel::eWarning,
+      print::log(print::LogLevel::eWarning,
                  "EnsureDirectoryExists ({}) : path exists but is not a directory",
                  dirPath.string());
     }
     catch (const std::filesystem::filesystem_error& e) {
-      debug::log(debug::LogLevel::eError,
+      print::log(print::LogLevel::eError,
                  "EnsureDirectoryExists ({}) : {}",
                  dirPath.string(), e.what());
     }
     catch (const std::exception& e) {
-      debug::log(debug::LogLevel::eError,
+      print::log(print::LogLevel::eError,
                  "EnsureDirectoryExists ({}) : {}",
                  dirPath.string(), e.what());
     }
@@ -874,7 +874,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
   constexpr void MakeDirectoryContext(const std::filesystem::path& dirPath, DirectoryContext& outState) noexcept {
     if (!std::filesystem::exists(dirPath) || !std::filesystem::is_directory(dirPath)) {
-      debug::log(debug::LogLevel::eWarning,
+      print::log(print::LogLevel::eWarning,
                  "MakeDirectoryContext ({}) : not a valid directory", dirPath.string());
       return;
     }
@@ -897,7 +897,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
       state.updateHash();
       outState = state;
     } catch (const std::exception& e) {
-      debug::log(debug::LogLevel::eError,"MakeDirectoryContext ({}) : {}", dirPath.string(), e.what());
+      print::log(print::LogLevel::eError,"MakeDirectoryContext ({}) : {}", dirPath.string(), e.what());
     }
   }
 
@@ -909,7 +909,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
   bool WriteDirectoryContextMetaData(const DirectoryContext& state) {
     if (!state.isValid()) {
-      debug::log(debug::LogLevel::eWarning, "WriteDirectoryMeta: invalid DirectoryState");
+      print::log(print::LogLevel::eWarning, "WriteDirectoryMeta: invalid DirectoryState");
       return false;
     }
 
@@ -927,7 +927,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
     std::ofstream file(metaPath, std::ios::out | std::ios::trunc);
     if (!file.is_open()) {
-      debug::log(debug::LogLevel::eError, "WriteDirectoryMeta ({}) : Failed to open directory meta", metaPath.string());
+      print::log(print::LogLevel::eError, "WriteDirectoryMeta ({}) : Failed to open directory meta", metaPath.string());
       return false;
     }
 
@@ -936,7 +936,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
       return true;
     }
     catch (const std::exception& e) {
-      debug::log(debug::LogLevel::eError, "WriteDirectoryMeta ({}) : {}", metaPath.string(), e.what());
+      print::log(print::LogLevel::eError, "WriteDirectoryMeta ({}) : {}", metaPath.string(), e.what());
       return false;
     }
   }
@@ -968,7 +968,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
     }
     catch (const std::exception& e) {
-      debug::log(debug::LogLevel::eWarning,
+      print::log(print::LogLevel::eWarning,
                  "Failed to read directory state meta {} : {}", metaPath.string(), e.what());
     }
 
@@ -1125,8 +1125,8 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
         std::filesystem::remove(std::filesystem::path{attachmentPathStr}, ec);
 
         if (ec) {
-          debug::log(
-            debug::LogLevel::eWarning,
+          print::log(
+            print::LogLevel::eWarning,
             "Failed to remove stale attachment: {} error: {}",
             attachmentPathStr,
             ec.message()
@@ -1139,8 +1139,8 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
     std::filesystem::remove(metaPath, ec);
 
     if (ec) {
-      debug::log(
-        debug::LogLevel::eWarning,
+      print::log(
+        print::LogLevel::eWarning,
         "Failed to remove stale metadata: {} error: {}",
         metaPath.string(),
         ec.message()
@@ -1151,14 +1151,14 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
   void ReadResourceContextMetaData(const std::filesystem::path& rootDirectory,const std::span<const std::string_view>& sourceExtensions, ResourceManagerBase* manager) {
     namespace fs = std::filesystem;
     if (!fs::is_directory(rootDirectory)) {
-      debug::log(debug::LogLevel::eWarning,
+      print::log(print::LogLevel::eWarning,
                  "Root directory not found, skipping metadata load: {}",
                  rootDirectory.string());
       return;
     }
 
     if (!manager) {
-      debug::log(debug::LogLevel::eWarning, "No handler provided for ReadResourceContextMetaData");
+      print::log(print::LogLevel::eWarning, "No handler provided for ReadResourceContextMetaData");
       return;
     }
 
@@ -1197,7 +1197,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
         {
           std::ifstream file(entry);
           if (!file.is_open()) {
-            debug::log(debug::LogLevel::eWarning,
+            print::log(print::LogLevel::eWarning,
                        "Failed to open metadata file: {}", entry.string());
             continue;
           }
@@ -1208,7 +1208,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
         const auto& ctx = doc.value(META_TAG_RESOURCE_CONTEXT, nlohmann::json{});
 
         if (!ctx.is_object()) {
-          debug::log(debug::LogLevel::eWarning,
+          print::log(print::LogLevel::eWarning,
                      "Invalid metadata format: {}", entry.string());
           continue;
         }
@@ -1220,7 +1220,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
         const std::string lastWriteTime = ctx.value("lastWriteTime", "");
 
         if (name.empty() || idStr.empty() || sourcePathStr.empty()) {
-          debug::log(debug::LogLevel::eWarning,
+          print::log(print::LogLevel::eWarning,
                      "Metadata missing required fields: {}", entry.string());
           continue;
         }
@@ -1270,7 +1270,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
         }
       }
       catch (const std::exception& e) {
-        debug::log(debug::LogLevel::eError,"Failed to load metadata {} : {}",entry.string(), e.what());
+        print::log(print::LogLevel::eError,"Failed to load metadata {} : {}",entry.string(), e.what());
       }
     }
 
@@ -1296,7 +1296,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
     }
 
     if (context.name.empty() || context.sourcePath.empty()) {
-      debug::log(debug::LogLevel::eWarning,"WriteResourceContextMeta : name or sourcePath is empty");
+      print::log(print::LogLevel::eWarning,"WriteResourceContextMeta : name or sourcePath is empty");
       return;
     }
 
@@ -1336,7 +1336,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
 
     std::ofstream file(metaPath, std::ios::out | std::ios::trunc);
     if (!file.is_open()) {
-      debug::log(debug::LogLevel::eError,"WriteResourceContextMeta : Failed to open metadata file for writing: {}", metaPath.string());
+      print::log(print::LogLevel::eError,"WriteResourceContextMeta : Failed to open metadata file for writing: {}", metaPath.string());
       return ;
     }
 
@@ -1345,7 +1345,7 @@ constexpr void FramebufferResizeCallback(GLFWwindow* window, int width, int heig
       file.close();
     }
     catch (const std::exception& e) {
-      debug::log(debug::LogLevel::eError,"WriteResourceContextMeta : Exception while writing metadata {} : {}", metaPath.string(), e.what());
+      print::log(print::LogLevel::eError,"WriteResourceContextMeta : Exception while writing metadata {} : {}", metaPath.string(), e.what());
     }
   }
 

@@ -20,7 +20,7 @@ module;
 
 export module ufox_engine_lib;
 
-import ufox_lib;
+import ufox_debug;
 import ufox_gpu_lib;
 import ufox_windowing;
 import ufox_key;
@@ -145,9 +145,9 @@ export namespace ufox::engine {
     constexpr void printState() const noexcept {
       if (isValid()) {
         const std::string pathStr = directoryPath.string();
-        debug::log(debug::LogLevel::eInfo, "Directory state ({}): valid | lastWriteTime : {} | totalSizeBytes : {}", pathStr, lastWriteTimeIso, totalSizeBytes);
+        print::log(print::LogLevel::eInfo, "Directory state ({}): valid | lastWriteTime : {} | totalSizeBytes : {}", pathStr, lastWriteTimeIso, totalSizeBytes);
       } else {
-        debug::log(debug::LogLevel::eInfo, "Directory state ({}): invalid", directoryPath.string());
+        print::log(print::LogLevel::eInfo, "Directory state ({}): invalid", directoryPath.string());
       }
     }
   };

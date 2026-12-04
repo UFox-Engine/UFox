@@ -16,7 +16,7 @@ module;
 export module ufox_font_core;
 
 import ufox_font_lib;
-import ufox_lib;
+import ufox_debug;
 import ufox_engine_lib;
 import ufox_engine_core;
 import ufox_render_lib;
@@ -195,7 +195,7 @@ export namespace ufox::font {
 
         const auto* uCodes = GetGlyphUnicodeBlock(outBlock);
         if (!uCodes) {                                           // fix #8
-            debug::log(debug::LogLevel::eWarning, "No charset for block {}", GlyphUnicodeBlockToString(outBlock));
+            print::log(print::LogLevel::eWarning, "No charset for block {}", GlyphUnicodeBlockToString(outBlock));
             return false;
         }
 
@@ -235,7 +235,7 @@ export namespace ufox::font {
             packer.setMiterLimit(1.0);
             packer.setSpacing(2);
             if (packer.pack(glyphs.data(), static_cast<int>(glyphs.size())) != 0) {   // fix #9
-                debug::log(debug::LogLevel::eError, "Atlas pack failed (scale too big)");
+                print::log(print::LogLevel::eError, "Atlas pack failed (scale too big)");
                 goto cleanup;
             }
             int width = 0, height = 0;
@@ -252,7 +252,7 @@ export namespace ufox::font {
             std::error_code ec;
             std::filesystem::create_directories(cachesDir, ec);
             if (ec) {
-                debug::log(debug::LogLevel::eError, "Failed to create caches dir: {} ({})", cachesDir.string(), ec.message());
+                print::log(print::LogLevel::eError, "Failed to create caches dir: {} ({})", cachesDir.string(), ec.message());
                 goto cleanup;
             }
 
@@ -352,8 +352,8 @@ export namespace ufox::font {
 
             const FontType resourceStyle = GetGlyphStyle(info.name);
             if (resourceStyle == FontType::eUnknown) {
-                debug::log(
-                    debug::LogLevel::eInfo,
+                print::log(
+                    print::LogLevel::eInfo,
                     "GlyphManager: onMakeResource: skipped unsupported glyph style for font: {}",
                     info.name
                 );
@@ -364,7 +364,7 @@ export namespace ufox::font {
 
             const auto it = sourceTypeMap.find(searchedID);
             if (it == sourceTypeMap.end()) {
-                debug::log(debug::LogLevel::eWarning,"GlyphManager: onMakeResource: no glyph source type entry found for source path: {} searchedID: {}",info.sourcePath.string(),searchedID.view());
+                print::log(print::LogLevel::eWarning,"GlyphManager: onMakeResource: no glyph source type entry found for source path: {} searchedID: {}",info.sourcePath.string(),searchedID.view());
                 return;
             }
 
@@ -377,7 +377,7 @@ export namespace ufox::font {
                         *slot = *id;      // copy the value, never keep the pointer
                 }
             } else {
-                debug::log(debug::LogLevel::eWarning,"GlyphManager: onMakeResource: skipped invalid glyph bind info for font: {}",info.name);
+                print::log(print::LogLevel::eWarning,"GlyphManager: onMakeResource: skipped invalid glyph bind info for font: {}",info.name);
             }
         }
 
@@ -432,7 +432,7 @@ export namespace ufox::font {
 
         void onAppStarted() override {
             ReadResourceContextMetaData(directory, sourceExtensions, this);
-            debug::log(debug::LogLevel::eInfo, "GlyphManager: init success");
+            print::log(print::LogLevel::eInfo, "GlyphManager: init success");
         }
 
         void onWinFocusGained() override {
@@ -455,8 +455,8 @@ export namespace ufox::font {
 
         [[nodiscard]] bool tryLoadBindInfoFromCache(ResourceContextCreateInfo& info,GlyphDataBindInfo& bindInfo, const GlyphUnicodeBlock& block, const FontType resourceStyle) const {
             if (block == GlyphUnicodeBlock::eUnknown) {
-                debug::log(
-                    debug::LogLevel::eWarning,
+                print::log(
+                    print::LogLevel::eWarning,
                     "GlyphManager: tryLoadBindInfoFromCache: glyph block is unknown type{}",
                     info.name
                 );
@@ -472,8 +472,8 @@ export namespace ufox::font {
             }
 
             if (!glyphJsonPath) {
-                debug::log(
-                    debug::LogLevel::eInfo,
+                print::log(
+                    print::LogLevel::eInfo,
                     "GlyphManager: tryLoadBindInfoFromCache: cache glyph json attachment missing for font: {}. Regenerating.",
                     info.name
                 );
@@ -481,8 +481,8 @@ export namespace ufox::font {
             }
 
             if (!ReadGlyphFromJson(*glyphJsonPath, bindInfo)) {
-                debug::log(
-                    debug::LogLevel::eInfo,
+                print::log(
+                    print::LogLevel::eInfo,
                     "GlyphManager: tryLoadBindInfoFromCache: failed to read glyph cache: {}. Regenerating.",
                     glyphJsonPath->string()
                 );
@@ -492,8 +492,8 @@ export namespace ufox::font {
             auto& [atlasInfo, glyphBlock, glyphStyle, metrics, glyphContexts] = bindInfo;
 
             if (glyphBlock != block) {
-                debug::log(
-                    debug::LogLevel::eInfo,
+                print::log(
+                    print::LogLevel::eInfo,
                     "GlyphManager: tryLoadBindInfoFromCache: cached glyph block mismatch for font: {}. Regenerating.",
                     info.name
                 );
@@ -502,8 +502,8 @@ export namespace ufox::font {
 
             render::TextureDataBindInfo atlasBindInfo{};
             if (!render::LoadPixelsFromFile(atlasInfo.sourcePath, atlasBindInfo)) {
-                debug::log(
-                    debug::LogLevel::eInfo,
+                print::log(
+                    print::LogLevel::eInfo,
                     "GlyphManager: tryLoadBindInfoFromCache: failed to load cached atlas texture: {}. Regenerating.",
                     atlasInfo.sourcePath.string()
                 );
@@ -522,18 +522,18 @@ export namespace ufox::font {
             glyphStyle = resourceStyle;
 
             if (!GenerateFreeTypeMSDFGlyph(bindInfo, info)) {
-                debug::log(debug::LogLevel::eWarning,"GlyphManager: makeAtlasResourceBindInfos: failed to generate atlas for font: {}",info.name);
+                print::log(print::LogLevel::eWarning,"GlyphManager: makeAtlasResourceBindInfos: failed to generate atlas for font: {}",info.name);
                 return false;
             }
 
             if (atlasInfo.sourcePath.empty() || atlasInfo.id.view().empty() || glyphContexts.empty()) {
-                debug::log(debug::LogLevel::eWarning,"GlyphManager: makeAtlasResourceBindInfos: generated invalid glyph data for font: {}",info.name);
+                print::log(print::LogLevel::eWarning,"GlyphManager: makeAtlasResourceBindInfos: generated invalid glyph data for font: {}",info.name);
                 return false;
             }
 
             render::TextureDataBindInfo atlasBindInfo{};
             if (!render::LoadPixelsFromFile(atlasInfo.sourcePath, atlasBindInfo)) {
-                debug::log(debug::LogLevel::eWarning,"GlyphManager: makeAtlasResourceBindInfos: failed to load generated atlas texture: {}",atlasInfo.sourcePath.string());
+                print::log(print::LogLevel::eWarning,"GlyphManager: makeAtlasResourceBindInfos: failed to load generated atlas texture: {}",atlasInfo.sourcePath.string());
                 return false;
             }
 

@@ -8,7 +8,7 @@ module;
 
 export module ufox_gui_lib;
 
-import ufox_lib;
+import ufox_debug;
 import ufox_geometry_lib;
 import ufox_gpu_lib;
 import ufox_font_lib;

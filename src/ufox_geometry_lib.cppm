@@ -9,7 +9,6 @@ module;
 
 export module ufox_geometry_lib;
 
-import ufox_lib;
 import ufox_gpu_lib;
 import ufox_engine_lib;
 import ufox_nanoid;

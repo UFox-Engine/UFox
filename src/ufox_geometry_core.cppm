@@ -24,7 +24,7 @@ module;
 
 export module ufox_geometry_core;
 
-import ufox_lib;
+import ufox_debug;
 import ufox_engine_lib;
 import ufox_engine_core;
 import ufox_geometry_lib;
@@ -49,7 +49,7 @@ export namespace ufox::geometry {
         auto glbBytes = UFoxWindow::ReadFileBinary(MODEL_PATH.data());
 
         if (glbBytes.empty()){
-            debug::log(debug::LogLevel::eError, "Failed to load glTF file: {}", MODEL_PATH.data() );
+            print::log(print::LogLevel::eError, "Failed to load glTF file: {}", MODEL_PATH.data() );
             return;
         }
 
@@ -59,7 +59,7 @@ export namespace ufox::geometry {
         // Step 1: Basic validation of input data size
         // ────────────────────────────────────────────────────────────────
         if (glbData.size() < 20){
-            debug::log(debug::LogLevel::eError, "glTF invalid size");
+            print::log(print::LogLevel::eError, "glTF invalid size");
             return;
         }
 
@@ -67,13 +67,13 @@ export namespace ufox::geometry {
         // Step 2: Validate GLB header (magic, version, total length)
         // ────────────────────────────────────────────────────────────────
         if (glbData.size() < sizeof(gltf::GlbHeader)){
-            debug::log(debug::LogLevel::eError, "Data smaller than GLB header");
+            print::log(print::LogLevel::eError, "Data smaller than GLB header");
             return ;
         }
 
         auto header = reinterpret_cast<const gltf::GlbHeader*>(glbData.data());
         if (header->magic   != gltf::GLB_MAGIC   ||header->version != gltf::GLB_VERSION ||header->length  != glbData.size()){
-            debug::log(debug::LogLevel::eError, "Invalid GLB header (magic/version/length mismatch)");
+            print::log(print::LogLevel::eError, "Invalid GLB header (magic/version/length mismatch)");
             return;
         }
 
@@ -83,13 +83,13 @@ export namespace ufox::geometry {
         // Step 3: Extract JSON chunk
         // ────────────────────────────────────────────────────────────────
         if (glbData.size() < sizeof(gltf::GlbChunkHeader)){
-            debug::log(debug::LogLevel::eError, "Data too short for JSON chunk header");
+            print::log(print::LogLevel::eError, "Data too short for JSON chunk header");
             return;
         }
 
         auto jsonChunk = reinterpret_cast<const gltf::GlbChunkHeader*>(glbData.data());
         if (jsonChunk->chunkType != gltf::CHUNK_TYPE_JSON){
-            debug::log(debug::LogLevel::eError, "First chunk is not JSON");
+            print::log(print::LogLevel::eError, "First chunk is not JSON");
             return;
         }
 
@@ -104,13 +104,13 @@ export namespace ufox::geometry {
         // Step 4: Extract BIN chunk (raw vertex/index data)
         // ────────────────────────────────────────────────────────────────
         if (glbData.size() < sizeof(gltf::GlbChunkHeader)){
-            debug::log(debug::LogLevel::eError, "Data too short for BIN chunk header");
+            print::log(print::LogLevel::eError, "Data too short for BIN chunk header");
             return;
         }
 
         auto binChunk = reinterpret_cast<const gltf::GlbChunkHeader*>(glbData.data());
         if (binChunk->chunkType != gltf::CHUNK_TYPE_BIN){
-            debug::log(debug::LogLevel::eError, "Second chunk is not BIN");
+            print::log(print::LogLevel::eError, "Second chunk is not BIN");
             return;
         }
 
@@ -127,7 +127,7 @@ export namespace ufox::geometry {
             gltfJson = nlohmann::json::parse(jsonView);
         }
         catch (const nlohmann::json::parse_error& e){
-            debug::log(debug::LogLevel::eError,"JSON parse error at byte {}: {}", e.byte, e.what());
+            print::log(print::LogLevel::eError,"JSON parse error at byte {}: {}", e.byte, e.what());
             return ;
         }
 
@@ -141,14 +141,14 @@ export namespace ufox::geometry {
         try{
             const auto& meshes = gltfJson.at("meshes");
             if (!meshes.is_array() || meshes.empty()){
-                debug::log(debug::LogLevel::eWarning, "No meshes array or empty");
+                print::log(print::LogLevel::eWarning, "No meshes array or empty");
                 return;
             }
 
             const auto& firstMesh = meshes[0];
             const auto& primitives = firstMesh.at("primitives");
             if (!primitives.is_array() || primitives.empty()){
-                debug::log(debug::LogLevel::eWarning, "No primitives in first mesh");
+                print::log(print::LogLevel::eWarning, "No primitives in first mesh");
                 return;
             }
 
@@ -156,7 +156,7 @@ export namespace ufox::geometry {
             const auto& attributes = firstPrim.at("attributes");
 
             if (!attributes.contains("POSITION")){
-                debug::log(debug::LogLevel::eWarning, "First primitive has no POSITION attribute");
+                print::log(print::LogLevel::eWarning, "First primitive has no POSITION attribute");
                 return;
             }
 
@@ -167,7 +167,7 @@ export namespace ufox::geometry {
             }
         }
         catch (const std::exception& e){
-            debug::log(debug::LogLevel::eError, "Failed to read mesh/primitive/attributes: {}", e.what());
+            print::log(print::LogLevel::eError, "Failed to read mesh/primitive/attributes: {}", e.what());
             return;
         }
 
@@ -175,7 +175,7 @@ export namespace ufox::geometry {
         // Step 7: Load POSITION attribute (vertices)
         // ────────────────────────────────────────────────────────────────
         if (!gltfJson.contains("accessors") ||!gltfJson["accessors"].is_array() ||positionAccessorIndex >= gltfJson["accessors"].size()){
-            debug::log(debug::LogLevel::eError, "Invalid or missing accessors array for POSITION");
+            print::log(print::LogLevel::eError, "Invalid or missing accessors array for POSITION");
             return;
         }
 
@@ -183,7 +183,7 @@ export namespace ufox::geometry {
 
         // Required fields check
         if (!posAccessor.contains("bufferView") ||!posAccessor.contains("count") ||!posAccessor.contains("type") ||!posAccessor.contains("componentType")){
-            debug::log(debug::LogLevel::eError, "POSITION accessor missing required fields");
+            print::log(print::LogLevel::eError, "POSITION accessor missing required fields");
             return;
         }
 
@@ -195,18 +195,18 @@ export namespace ufox::geometry {
 
         // Only support FLOAT VEC3 right now
         if (typeStr != "VEC3" || compType != 5126){
-            debug::log(debug::LogLevel::eError,"Unsupported POSITION format: type={}, componentType={}", typeStr, compType);
+            print::log(print::LogLevel::eError,"Unsupported POSITION format: type={}, componentType={}", typeStr, compType);
             return;
         }
 
         if (count == 0 || count > 1'000'000){
-            debug::log(debug::LogLevel::eError, "Invalid POSITION count: {}", count);
+            print::log(print::LogLevel::eError, "Invalid POSITION count: {}", count);
             return;
         }
 
         // ─── Get bufferView info ───────────────────────────────────────
         if (!gltfJson.contains("bufferViews") ||bufferViewIdx >= gltfJson["bufferViews"].size()){
-            debug::log(debug::LogLevel::eError, "Invalid bufferView index: {}", bufferViewIdx);
+            print::log(print::LogLevel::eError, "Invalid bufferView index: {}", bufferViewIdx);
             return;
         }
 
@@ -216,7 +216,7 @@ export namespace ufox::geometry {
         uint32_t byteStride     = bufferView.value("byteStride", 12u); // default packed vec3
 
         if (byteStride != 12){
-            debug::log(debug::LogLevel::eWarning,"Non-packed stride {} for POSITION — assuming interleaved (may need adjustment)",byteStride);
+            print::log(print::LogLevel::eWarning,"Non-packed stride {} for POSITION — assuming interleaved (may need adjustment)",byteStride);
         }
 
         // Final memory range check
@@ -224,7 +224,7 @@ export namespace ufox::geometry {
         size_t finalSize  = count * byteStride;
 
         if (finalStart + finalSize > binary.size()){
-            debug::log(debug::LogLevel::eError,"POSITION data out of binary bounds (start={}, size={})", finalStart, finalSize);
+            print::log(print::LogLevel::eError,"POSITION data out of binary bounds (start={}, size={})", finalStart, finalSize);
             return;
         }
 
@@ -251,13 +251,13 @@ export namespace ufox::geometry {
             uint32_t idxAccessorIdx = *optIndicesAccessor;
 
             if (!gltfJson.contains("accessors") ||idxAccessorIdx >= gltfJson["accessors"].size()){
-                debug::log(debug::LogLevel::eWarning, "Invalid indices accessor index: {}", idxAccessorIdx);
+                print::log(print::LogLevel::eWarning, "Invalid indices accessor index: {}", idxAccessorIdx);
             }
             else{
                 const auto& idxAccessor = gltfJson["accessors"][idxAccessorIdx];
 
                 if (!idxAccessor.contains("bufferView") ||!idxAccessor.contains("count") ||!idxAccessor.contains("componentType")){
-                    debug::log(debug::LogLevel::eWarning, "Indices accessor missing required fields");
+                    print::log(print::LogLevel::eWarning, "Indices accessor missing required fields");
                 }else{
                     uint32_t idxBufferView  = idxAccessor["bufferView"].get<uint32_t>();
                     uint32_t idxByteOffset  = idxAccessor.value("byteOffset", 0u);
@@ -266,13 +266,13 @@ export namespace ufox::geometry {
 
                     // Only UNSIGNED_SHORT (5123) supported for now
                     if (idxCompType != 5123){
-                        debug::log(debug::LogLevel::eWarning,"Unsupported indices componentType: {} (only UNSIGNED_SHORT supported)",idxCompType);
+                        print::log(print::LogLevel::eWarning,"Unsupported indices componentType: {} (only UNSIGNED_SHORT supported)",idxCompType);
                     }
                     else if (idxCount == 0 || idxCount > 100'000){
-                        debug::log(debug::LogLevel::eError, "Invalid indices count: {}", idxCount);
+                        print::log(print::LogLevel::eError, "Invalid indices count: {}", idxCount);
                     }
                     else if (!gltfJson.contains("bufferViews") ||idxBufferView >= gltfJson["bufferViews"].size()){
-                        debug::log(debug::LogLevel::eError, "Invalid indices bufferView: {}", idxBufferView);
+                        print::log(print::LogLevel::eError, "Invalid indices bufferView: {}", idxBufferView);
                     }else{
                         const auto& idxView = gltfJson["bufferViews"][idxBufferView];
                         uint32_t viewOffset = idxView.value("byteOffset", 0u);
@@ -281,7 +281,7 @@ export namespace ufox::geometry {
                         size_t finalIdxSize  = idxCount * sizeof(uint16_t);
 
                         if (finalIdxStart + finalIdxSize > binary.size()){
-                            debug::log(debug::LogLevel::eError, "Indices data out of bounds");
+                            print::log(print::LogLevel::eError, "Indices data out of bounds");
                         }
                         else{
                             indices.resize(idxCount);
@@ -294,10 +294,10 @@ export namespace ufox::geometry {
                 }
             }
         }else{
-            debug::log(debug::LogLevel::eInfo, "No indices found — mesh will be rendered without indexing");
+            print::log(print::LogLevel::eInfo, "No indices found — mesh will be rendered without indexing");
         }
 
-        debug::log(debug::LogLevel::eInfo, "Loaded glTF ({}) : success", MODEL_PATH.data() );
+        print::log(print::LogLevel::eInfo, "Loaded glTF ({}) : success", MODEL_PATH.data() );
     }
     void LoadOBJ(std::string_view MODEL_PATH, std::vector<Vertex>& vertices, std::vector<uint16_t>& indices) {
         tinyobj::attrib_t attrib;
@@ -345,7 +345,7 @@ export namespace ufox::geometry {
     bool LoadMeshFromFile(const std::filesystem::path& sourcePath,std::vector<Vertex>& outVertices,std::vector<uint16_t>& outIndices){
         if (!std::filesystem::exists(sourcePath))
         {
-            debug::log(debug::LogLevel::eWarning,
+            print::log(print::LogLevel::eWarning,
                        "Mesh source file missing: {}", sourcePath.string());
             return false;
         }
@@ -358,7 +358,7 @@ export namespace ufox::geometry {
                 return true;
             }
             catch (const std::exception& e){
-                debug::log(debug::LogLevel::eError,
+                print::log(print::LogLevel::eError,
                            "Failed to load OBJ {} : {}", sourcePath.string(), e.what());
                 return false;
             }
@@ -368,13 +368,13 @@ export namespace ufox::geometry {
             LoadGLTF(sourcePath.string(), outVertices, outIndices);
             return true;
           } catch (const std::exception &e) {
-            debug::log(debug::LogLevel::eError, "Failed to load GLTF {} : {}",
+            print::log(print::LogLevel::eError, "Failed to load GLTF {} : {}",
                        sourcePath.string(), e.what());
             return false;
           }
         }
 
-        debug::log(debug::LogLevel::eWarning,
+        print::log(print::LogLevel::eWarning,
                    "Unsupported mesh format: {}", ext);
         return false;
     }
@@ -440,7 +440,7 @@ export namespace ufox::geometry {
         void onAppStarted() override {
             ReadResourceContextMetaData(directory, sourceExtensions, this);
             builtInResources = MakeBuiltInMeshResources(*this);
-            debug::log(debug::LogLevel::eInfo, "MeshManager: init: success");
+            print::log(print::LogLevel::eInfo, "MeshManager: init: success");
         }
 
         void onWinFocusGained() override {

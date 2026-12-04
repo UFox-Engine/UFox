@@ -8,15 +8,12 @@ module;
 
 export module ufox_mathf;
 
-// No imports from other ufox modules, so ufox_lib / ufox_gpu_lib can import this safely.
-// No export macros: everything is constexpr / inline / template (compiled in the consumer).
+import ufox_utilities;
 
 export namespace ufox::mathf {
 
-  // ───────────────────────── Concepts & constants ─────────────────────────
 
-  template<typename T>
-  concept Arithmetic = std::is_arithmetic_v<T>;
+  // ───────────────────────── Concepts & constants ─────────────────────────
 
   inline constexpr float PI      = std::numbers::pi_v<float>;
   inline constexpr float TAU     = 2.0f * PI;
@@ -116,11 +113,11 @@ export namespace ufox::mathf {
   // float*float -> int (rounded). Ints convert implicitly, so one overload covers all combinations.
   constexpr int MulToInt(const float a, const float b) noexcept { return RoundToInt(Mul(a, b)); }
 
-  constexpr int MulFloor(Arithmetic auto a, Arithmetic auto b) noexcept {
+  constexpr int MulFloor(utilities::Arithmetic auto a, utilities::Arithmetic auto b) noexcept {
     return static_cast<int>(Floor(Mul(static_cast<float>(a), static_cast<float>(b))));
   }
 
-  constexpr int MulCeil(Arithmetic auto a, Arithmetic auto b) noexcept {
+  constexpr int MulCeil(utilities::Arithmetic auto a, utilities::Arithmetic auto b) noexcept {
     return static_cast<int>(Ceil(Mul(static_cast<float>(a), static_cast<float>(b))));
   }
 
@@ -131,7 +128,7 @@ export namespace ufox::mathf {
     return v < lo ? lo : (v > hi ? hi : v);
   }
 
-  template<Arithmetic T>
+  template<utilities::Arithmetic T>
     requires (!std::same_as<T, float>)
   constexpr T Clamp(const T v, const T lo, const T hi) noexcept {
     return v < lo ? lo : (v > hi ? hi : v);
@@ -166,7 +163,7 @@ export namespace ufox::mathf {
   }
 
   // Old `Normalize(value, min, max, clamp)`. Note: zero range returns 0 here (old returned 1 or 0).
-  template<Arithmetic U, Arithmetic V>
+  template<utilities::Arithmetic U, utilities::Arithmetic V>
   constexpr float Normalize(const float value, const U min, const V max, const bool clamp = true) noexcept {
     const float r = InverseLerp(static_cast<float>(min), static_cast<float>(max), value);
     return clamp ? Saturate(r) : r;

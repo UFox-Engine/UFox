@@ -7,13 +7,12 @@ module;
 #include <ostream>     // std::ostream (operator<<)
 #include <string>      // std::string
 #include <string_view> // std::string_view
-#include <ufox_engine_export.h>
 
 export module ufox_key;
 
 namespace ufox {
 
-export struct UFOX_ENGINE_EXPORT KeyID final {
+export struct KeyID final {
   std::string data{};
 
   KeyID() = default;
@@ -35,9 +34,9 @@ export struct UFOX_ENGINE_EXPORT KeyID final {
 };
 
 // Prefer the function form so storage lives in the DLL
-export const UFOX_ENGINE_EXPORT KeyID& InvalidContentID() noexcept;
+export const KeyID& InvalidContentID() noexcept;
 
-export struct UFOX_ENGINE_EXPORT KeyIDHash {
+export struct KeyIDHash {
   using is_transparent = void;
 
   [[nodiscard]] std::size_t operator()(const KeyID& id) const noexcept {
@@ -53,7 +52,7 @@ export struct UFOX_ENGINE_EXPORT KeyIDHash {
   }
 };
 
-export struct UFOX_ENGINE_EXPORT KeyIDEq {
+export struct KeyIDEq {
   using is_transparent = void;
 
   [[nodiscard]] bool operator()(const KeyID& a, const KeyID& b) const noexcept {

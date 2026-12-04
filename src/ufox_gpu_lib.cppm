@@ -3,19 +3,19 @@ module;
 #include <optional>
 #include <vulkan/vulkan_raii.hpp>
 #include <vector>
-#include <ufox_engine_export.h>
+
 
 export module ufox_gpu_lib;
 import ufox_mathf;
 
 
 namespace ufox::gpu {
-  export struct UFOX_ENGINE_EXPORT PhysicalDeviceRequirements {
+  export struct PhysicalDeviceRequirements {
     static constexpr uint32_t MINIMUM_API_VERSION = vk::ApiVersion14;
     static constexpr uint32_t DISCRETE_GPU_SCORE_BONUS = 1000;
   };
 
-  export struct UFOX_ENGINE_EXPORT GraphicDeviceCreateInfo {
+  export struct GraphicDeviceCreateInfo {
     vk::ApplicationInfo appInfo{};
     std::vector<std::string> instanceExtensions{};
     std::vector<std::string> deviceExtensions{};
@@ -59,26 +59,26 @@ namespace ufox::gpu {
     void setEnableShaderDrawParameters(bool enable) { enableShaderDrawParameters = enable; }
   };
 
-  export struct UFOX_ENGINE_EXPORT QueueFamilyIndices {
+  export struct QueueFamilyIndices {
     uint32_t                                    graphicsFamily{0};
     uint32_t                                    presentFamily{0};
   };
 
-  export struct UFOX_ENGINE_EXPORT RenderDeviceResource {
+  export struct RenderDeviceResource {
     std::optional<vk::raii::Context>            context{};
     std::optional<vk::raii::Instance>           instance{};
     std::optional<vk::raii::PhysicalDevice>     physicalDevice{};
     std::optional<vk::raii::Device>             device{};
   };
 
-  export struct UFOX_ENGINE_EXPORT RenderLoopResource {
+  export struct RenderLoopResource {
     std::optional<QueueFamilyIndices>           queueFamilyIndices{};
     std::optional<vk::raii::CommandPool>        commandPool{};
     std::optional<vk::raii::Queue>              graphicsQueue{};
     std::optional<vk::raii::Queue>              presentQueue{};
   };
 
-  export struct UFOX_ENGINE_EXPORT GPUResources {
+  export struct GPUResources {
     std::optional<vk::raii::Context>            context{};
     std::optional<vk::raii::Instance>           instance{};
     std::optional<vk::raii::PhysicalDevice>     physicalDevice{};
@@ -92,7 +92,7 @@ namespace ufox::gpu {
 
 
 
-  export struct UFOX_ENGINE_EXPORT FrameResource {
+  export struct FrameResource {
     static constexpr int                        MAX_FRAMES_IN_FLIGHT = 2;
     std::vector<vk::raii::CommandBuffer>        commandBuffers{};
     std::vector<vk::raii::Semaphore>            presentCompleteSemaphores{};
@@ -116,7 +116,7 @@ namespace ufox::gpu {
     }
   };
 
-  export struct UFOX_ENGINE_EXPORT Buffer {
+  export struct Buffer {
     std::optional<vk::raii::DeviceMemory>       memory{};
     std::optional<vk::raii::Buffer>             data{};
 
@@ -130,7 +130,7 @@ namespace ufox::gpu {
     }
   };
 
-  export struct UFOX_ENGINE_EXPORT Image {
+  export struct Image {
     std::optional<vk::raii::Image>          data{};
     std::optional<vk::raii::DeviceMemory>   memory{};
     std::optional<vk::raii::ImageView>      view{};
@@ -146,13 +146,13 @@ namespace ufox::gpu {
     }
   };
 
-  export struct UFOX_ENGINE_EXPORT DepthImageResource {
+  export struct DepthImageResource {
     Image           image{};
     vk::Format      format{};
     vk::Extent3D    extent{1,1,1};
   };
 
-  export struct UFOX_ENGINE_EXPORT SwapchainResource {
+  export struct SwapchainResource {
     vk::Format                                  colorFormat{};
     std::optional<vk::raii::SwapchainKHR>       swapChain{};
     std::vector<vk::Image>                      images;

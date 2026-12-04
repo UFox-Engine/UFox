@@ -4,7 +4,6 @@
 module;
 
 #include <string>
-#include <ufox_engine_export.h>
 #include <vulkan/vulkan_raii.hpp>
 
 export module ufox_runtime_core;
@@ -16,7 +15,7 @@ import ufox_windowing;
 import  ufox_gpu_lib;
 
 export  namespace ufox::runtime {
-void UFOX_ENGINE_EXPORT MakeApplicationData(std::unique_ptr<ApplicationDataBase>& appData ,std::string_view engineTitle,std::string_view engineVersion, const vk::Extent2D screenSize) {
+void MakeApplicationData(std::unique_ptr<ApplicationDataBase>& appData ,std::string_view engineTitle,std::string_view engineVersion, const vk::Extent2D screenSize) {
     appData = std::make_unique<ApplicationDataBase>(engineTitle, engineVersion);
     appData->runtimeContext = std::make_unique<RunTimeContext>();
     appData->runtimeContext->appData    = appData.get();
@@ -24,11 +23,11 @@ void UFOX_ENGINE_EXPORT MakeApplicationData(std::unique_ptr<ApplicationDataBase>
     appData->runtimeContext->reset();
 }
 
-void UFOX_ENGINE_EXPORT SetApplicationDataGPUResource(const std::unique_ptr<ApplicationDataBase>& appData ,gpu::GPUResources& gpu) {
+void SetApplicationDataGPUResource(const std::unique_ptr<ApplicationDataBase>& appData ,gpu::GPUResources& gpu) {
     appData->gpu = &gpu;
 }
 
-class UFOX_ENGINE_EXPORT LogicLoop {
+class LogicLoop {
     public:
     LogicLoop() = default;
     ~LogicLoop() = default;

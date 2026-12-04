@@ -3,28 +3,22 @@
 //
 module;
 #ifdef USE_SDL
-
 #include <SDL3/SDL.h>
-
 #include <SDL3/SDL_vulkan.h>
-
-
 #else
-
 #include <GLFW/glfw3.h>
-
 #endif
 
 #include <vulkan/vulkan_raii.hpp>
-#include <ufox_engine_export.h>
 
 export module ufox_windowing;
 
 import ufox_mathf;
 import ufox_gpu_lib;
+import ufox_utilities;
 
 namespace ufox::windowing {
-  export struct UFOX_ENGINE_EXPORT WindowResource {
+  export struct WindowResource {
   #ifdef USE_SDL
     using WindowHandle = SDL_Window;
     using DestroyFunc = decltype(&SDL_DestroyWindow);
@@ -74,7 +68,7 @@ namespace ufox::windowing {
     // Getters
     [[nodiscard]] WindowHandle* getHandle() const { return handle.get(); }
 
-    template<mathf::Arithmetic T>
+    template<utilities::Arithmetic T>
 bool getExtent(T& width, T& height) const {
       int w = 0, h = 0;
 #ifdef USE_SDL
@@ -89,7 +83,7 @@ bool getExtent(T& width, T& height) const {
     }
   };
 
-  export UFOX_ENGINE_EXPORT WindowResource CreateWindow(const vk::raii::Instance& instance,const std::string_view  windowName,const vk::Extent2D extent ) {
+  export WindowResource CreateWindow(const vk::raii::Instance& instance,const std::string_view  windowName,const vk::Extent2D extent ) {
 #ifdef USE_SDL
         struct sdlContext {
             sdlContext() {

@@ -19,7 +19,7 @@ import ufox_render_lib;
 import ufox_render_core;
 import ufox_font_lib;
 import ufox_font_core;
-import ufox_lib;
+import ufox_debug;
 import ufox_key;
 import ufox_runtime_lib;
 import ufox_runtime_core;

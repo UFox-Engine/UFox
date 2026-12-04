@@ -13,22 +13,16 @@ module;
 #include <vulkan/vulkan_raii.hpp>
 
 #ifdef USE_SDL
-
 #include <SDL3/SDL.h>
-
 #include <SDL3/SDL_vulkan.h>
-
-#include <SDL3_image/SDL_image.h>
-
 #else
-
 #include <GLFW/glfw3.h>
-
 #endif
 
 export module ufox_gpu_core;
 
-import ufox_lib;
+import ufox_debug;
+import ufox_utilities;
 import ufox_gpu_lib;
 import ufox_windowing;
 
@@ -220,7 +214,7 @@ inline vk::ImageSubresourceRange DEFAULT_COLOR_SUBRESOURCE_RANGE{
                 }
             }
             if (!found) {
-                debug::log(debug::LogLevel::eWarning, "Missing extension: {}", req);
+                print::log(print::LogLevel::eWarning, "Missing extension: {}", req);
                 return false;
             }
         }
